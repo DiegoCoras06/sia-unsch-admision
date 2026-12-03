@@ -404,7 +404,7 @@ erDiagram
 #### `schedule_stages`
 
 | Columna                | Tipo          | Reglas                                                 |
-| ---------------------- | ------------- | ------------------------------------------------------ |
+| ------------git push---------- | ------------- | ------------------------------------------------------ |
 | `code`                 | `varchar(40)` | Único por convocatoria                                 |
 | `scope`                | enum          | A qué modalidad aplica la etapa                        |
 | `kind`                 | enum          | `EXTEMPORANEOUS` activa los recargos (R-05)            |
