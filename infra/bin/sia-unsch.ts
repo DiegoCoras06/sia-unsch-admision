@@ -39,12 +39,16 @@ const stackConfig = {
   env,
   ...(boundaryName ? { permissionsBoundary: PermissionsBoundary.fromName(boundaryName) } : {}),
 };
+const configSource = String(app.node.tryGetContext('configSource') ?? 'ssm');
+if (configSource !== 'ssm' && configSource !== 'environment') {
+  throw new Error('El contexto configSource debe ser ssm o environment.');
+}
 const runtime = {
   environmentName,
-  configParameterPrefix: String(app.node.tryGetContext('configParameterPrefix') ?? `/sia-unsch/${environmentName}`),
-  ...(app.node.tryGetContext('configKmsKeyArn')
-    ? { kmsKeyArn: String(app.node.tryGetContext('configKmsKeyArn')) }
-    : {}),
+  ...(configSource === 'ssm' && {
+    configParameterPrefix: String(app.node.tryGetContext('configParameterPrefix') ?? `/sia-unsch/${environmentName}`),
+    kmsKeyArn: app.node.tryGetContext('configKmsKeyArn') as string | undefined,
+  }),
 };
 
 new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
@@ -68,7 +72,7 @@ new WebStack(app, `SiaUnsch-${environmentName}-Web`, {
 new WorkerStack(app, `SiaUnsch-${environmentName}-Worker`, {
   ...stackConfig,
   ...runtime,
-  description: 'Lambda Worker de SIA-UNSCH; consume la cola SQS existente y usa configuración cifrada en SSM.',
+  description: 'Lambda Worker de SIA-UNSCH para la cola SQS existente.',
   workerAssetPath,
   queueName: String(app.node.tryGetContext('eventsQueueName') ?? 'sia-unsch-events'),
   deadLetterQueueName: String(app.node.tryGetContext('eventsDlqName') ?? 'sia-unsch-events-dlq'),

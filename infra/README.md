@@ -40,6 +40,29 @@ Si Windows impide renombrar un directorio temporal de artefactos, se pueden vali
 El [procedimiento de conectividad, IAM y bootstrap](iam/README.md) contiene el inventario de Ohio, las políticas
 para esta cuenta y el procedimiento para cargar los parámetros cifrados.
 
+### Demo docente con variables de Lambda
+
+Para presentar el portal en CloudFront y ejecutar la API con pagos e identidad simulados, sintetiza el modo
+`environment` y selecciona las pilas `SiaUnsch-demo-Api` y `SiaUnsch-demo-Web` para el despliegue.
+
+```powershell
+npm.cmd run build
+npm.cmd run synth -w @sia/infra -- --no-lookups --no-staging -c configSource=environment -c runtimeBoundaryName=SIAUNSCHRuntimeBoundary
+```
+
+En ese modo, la pila de API pide `DatabaseUrl`, `JwtSecret`, `IdentityTokenSecret` y `HmacSecret` como parámetros
+`NoEcho` de CloudFormation. `StaffSecretKey` es opcional si se usa una clave de segundo factor separada. Introduce
+los valores en los campos enmascarados al aplicar la plantilla. Lambda los recibe en sus variables de entorno.
+Mantén los valores fuera del contexto CDK, la línea de comandos y Git. El parámetro de versión de CDKToolkit sigue
+siendo parte del bootstrap estándar.
+
+Valida la API con datos sintéticos y la conexión de Lambda a RDS dentro de la VPC. Para mostrar cargas de archivos,
+Lambda también necesita una ruta a S3, por ejemplo un endpoint Gateway aprobado. Configura `FrontendOrigin` con el
+dominio del portal. Habilita `enablePublicApi=true` para atender al navegador desde CloudFront una vez validados los
+datos y los controles de acceso. La autenticación de la aplicación sigue protegiendo las rutas privadas.
+
+### Procedimiento con Parameter Store
+
 1. Usar un perfil de despliegue autorizado para CloudFormation y el bootstrap CDK de la cuenta en `us-east-2`.
    Validar el ARN de la identidad con STS antes de usarlo.
 2. Identificar subredes privadas existentes con acceso a RDS, SSM, S3 y SQS. Preparar un grupo de seguridad dedicado

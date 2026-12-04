@@ -4,7 +4,7 @@ import type { CfnFunction, Function } from 'aws-cdk-lib/aws-lambda';
 import { Bucket } from 'aws-cdk-lib/aws-s3';
 
 export interface LambdaRuntimeConfig {
-  readonly configParameterPrefix: string;
+  readonly configParameterPrefix?: string;
   readonly kmsKeyArn?: string;
 }
 
@@ -14,10 +14,9 @@ export function lambdaEnvironment(stack: Stack, name: string, config: LambdaRunt
     description: 'Nombre del bucket privado existente para documentos de admisión.',
     allowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]',
   });
-  return {
+  const environment = {
     NODE_ENV: 'production',
     APP_ENV: name,
-    CONFIG_PARAMETER_PREFIX: config.configParameterPrefix,
     DB_MAX_CONNECTIONS: '1',
     DB_SSL_CA: '/var/task/certs/global-bundle.pem',
     APP_ASSETS_DIR: '/var/task/assets',
@@ -29,11 +28,33 @@ export function lambdaEnvironment(stack: Stack, name: string, config: LambdaRunt
     PAYMENTS_PROVIDER: 'mock',
     LOG_LEVEL: 'info',
   };
+  if (config.configParameterPrefix !== undefined) {
+    return { ...environment, CONFIG_PARAMETER_PREFIX: config.configParameterPrefix };
+  }
+
+  const sensitiveParameter = (id: string, description: string, optional = false) =>
+    new CfnParameter(stack, id, {
+      type: 'String',
+      noEcho: true,
+      ...(optional ? { default: '' } : {}),
+      description,
+    }).valueAsString;
+  return {
+    ...environment,
+    DATABASE_URL: sensitiveParameter('DatabaseUrl', 'URL PostgreSQL del usuario de aplicación para la demo.'),
+    JWT_SECRET: sensitiveParameter('JwtSecret', 'Secreto de firma de sesiones, al menos 32 caracteres.'),
+    IDENTITY_TOKEN_SECRET: sensitiveParameter(
+      'IdentityTokenSecret',
+      'Secreto de tokens de identidad, al menos 32 caracteres.',
+    ),
+    HMAC_SECRET: sensitiveParameter('HmacSecret', 'Secreto HMAC, al menos 32 caracteres.'),
+    STAFF_SECRET_KEY: sensitiveParameter('StaffSecretKey', 'Clave opcional del segundo factor del personal.', true),
+  };
 }
 
 export function connectLambda(stack: Stack, fn: Function, config: LambdaRuntimeConfig, documentsBucketName: string) {
   const prefix = config.configParameterPrefix;
-  if (!/^\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(prefix)) {
+  if (prefix !== undefined && !/^\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(prefix)) {
     throw new Error('configParameterPrefix debe ser una ruta SSM sin / final.');
   }
 
@@ -52,16 +73,18 @@ export function connectLambda(stack: Stack, fn: Function, config: LambdaRuntimeC
   };
   fn.role!.addManagedPolicy(ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaVPCAccessExecutionRole'));
 
-  fn.addToRolePolicy(
-    new PolicyStatement({
-      actions: ['ssm:GetParametersByPath'],
-      resources: [prefix, `${prefix}/*`].map((path) =>
-        stack.formatArn({ service: 'ssm', resource: `parameter${path}` }),
-      ),
-    }),
-  );
-  if (config.kmsKeyArn) {
-    fn.addToRolePolicy(new PolicyStatement({ actions: ['kms:Decrypt'], resources: [config.kmsKeyArn] }));
+  if (prefix !== undefined) {
+    fn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['ssm:GetParametersByPath'],
+        resources: [prefix, `${prefix}/*`].map((path) =>
+          stack.formatArn({ service: 'ssm', resource: `parameter${path}` }),
+        ),
+      }),
+    );
+    if (config.kmsKeyArn) {
+      fn.addToRolePolicy(new PolicyStatement({ actions: ['kms:Decrypt'], resources: [config.kmsKeyArn] }));
+    }
   }
   const bucket = Bucket.fromBucketName(stack, 'ExistingDocumentsBucket', documentsBucketName);
   bucket.grantReadWrite(fn);

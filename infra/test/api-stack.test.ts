@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, it } from 'node:test';
 import { App } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { ApiStack } from '../lib/api-stack.js';
 
 let artifact: string;
@@ -54,4 +54,33 @@ it('expone Express por HTTP API y se conecta a los recursos existentes', () => {
   assert.match(policies, /ssm:GetParametersByPath/);
   assert.match(policies, /parameter\/sia-unsch\/demo\/\*/);
   assert.doesNotMatch(policies, /sqs:/);
+});
+
+it('configura los secretos de la demo en Lambda mediante parámetros enmascarados y sin permisos SSM', () => {
+  const template = Template.fromStack(
+    new ApiStack(new App(), 'ApiDemo', {
+      env: { account: '123456789012', region: 'us-east-2' },
+      environmentName: 'demo',
+      apiAssetPath: artifact,
+    }),
+  );
+  const parameters = {
+    DATABASE_URL: 'DatabaseUrl',
+    JWT_SECRET: 'JwtSecret',
+    IDENTITY_TOKEN_SECRET: 'IdentityTokenSecret',
+    HMAC_SECRET: 'HmacSecret',
+    STAFF_SECRET_KEY: 'StaffSecretKey',
+  };
+  for (const id of Object.values(parameters)) {
+    template.hasParameter(id, { Type: 'String', NoEcho: true });
+  }
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    Environment: {
+      Variables: {
+        CONFIG_PARAMETER_PREFIX: Match.absent(),
+        ...Object.fromEntries(Object.entries(parameters).map(([name, id]) => [name, { Ref: id }])),
+      },
+    },
+  });
+  assert.doesNotMatch(JSON.stringify(template.findResources('AWS::IAM::Policy')), /ssm:/);
 });
