@@ -5,6 +5,7 @@
 // Uso: k6 run calidad/k6/carga-2000.js
 //      k6 run -e BASE=https://tu-dominio/api/v1 calidad/k6/carga-2000.js
 //      k6 run -e MAXIMO=500 calidad/k6/carga-2000.js   (se detiene en la etapa de 500)
+//      k6 run -e RESULTADO=calidad/resultados/prueba.txt calidad/k6/carga-2000.js
 import http from 'k6/http';
 import exec from 'k6/execution';
 import { check, sleep } from 'k6';
@@ -75,8 +76,10 @@ export function handleSummary(data) {
     `Toda la prueba: promedio ${total.avg.toFixed(0)} ms, p95 ${total['p(95)'].toFixed(0)} ms, máximo ${total.max.toFixed(0)} ms, errores ${(data.metrics.http_req_failed.values.rate * 100).toFixed(2)} %`,
     '',
   ].join('\n');
+  const ruta =
+    __ENV.RESULTADO || `calidad/resultados/${new Date().toISOString().slice(0, 10)}-k6-carga-${ETAPAS.at(-1)}.txt`;
   return {
     stdout: `\n${texto}`,
-    [`calidad/resultados/${new Date().toISOString().slice(0, 10)}-k6-carga-${ETAPAS[ETAPAS.length - 1]}.txt`]: texto,
+    [ruta]: texto,
   };
 }

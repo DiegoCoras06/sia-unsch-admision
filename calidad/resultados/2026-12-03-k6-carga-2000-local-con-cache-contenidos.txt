@@ -1,0 +1,15 @@
+Carga progresiva hasta 2000 usuarios: 2026-12-04T02:54:54.098Z
+Dirección: http://127.0.0.1:3101/api/v1. Cada etapa: 30 s de subida y 60 s de meseta. Solo lectura.
+Peticiones: 1757180, máximo de usuarios: 2000
+
+| Usuarios | Promedio (ms) | Mediana (ms) | p95 (ms) | Errores | Meta: p95 3 s y menos de 1 % de errores |
+|---|---|---|---|---|---|
+| 50 | 2 | 2 | 5 | 0.00 % | Cumple |
+| 100 | 3 | 1 | 10 | 0.00 % | Cumple |
+| 250 | 3 | 2 | 12 | 0.00 % | Cumple |
+| 500 | 4 | 2 | 17 | 0.00 % | Cumple |
+| 1000 | 7 | 2 | 42 | 0.00 % | Cumple |
+| 1500 | 16 | 5 | 76 | 0.00 % | Cumple |
+| 2000 | 321 | 286 | 440 | 0.00 % | Cumple |
+
+Toda la prueba: promedio 101 ms, p95 341 ms, máximo 3951 ms, errores 0.00 %
