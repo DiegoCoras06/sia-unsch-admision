@@ -31,11 +31,17 @@ it('expone Express por HTTP API y se conecta a los recursos existentes', () => {
     IntegrationType: 'AWS_PROXY',
     PayloadFormatVersion: '2.0',
   });
-  template.hasResourceProperties('AWS::ApiGatewayV2::Stage', { StageName: '$default' });
+  template.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+    StageName: '$default',
+    DefaultRouteSettings: { ThrottlingRateLimit: 10, ThrottlingBurstLimit: 20 },
+  });
+  template.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 7 });
   template.hasResourceProperties('AWS::Lambda::Function', {
     Handler: 'lambda-api.handler',
     Runtime: 'nodejs22.x',
     Architectures: ['arm64'],
+    MemorySize: 1024,
+    Timeout: 28,
     ReservedConcurrentExecutions: 5,
     VpcConfig: { SubnetIds: { Ref: 'LambdaSubnetIds' }, SecurityGroupIds: { Ref: 'LambdaSecurityGroupIds' } },
     Environment: {
@@ -83,4 +89,29 @@ it('configura los secretos de la demo en Lambda mediante parámetros enmascarado
     },
   });
   assert.doesNotMatch(JSON.stringify(template.findResources('AWS::IAM::Policy')), /ssm:/);
+});
+
+it('acepta cargar secretos en Lambda sin declararlos en la plantilla de la demo', () => {
+  const template = Template.fromStack(
+    new ApiStack(new App(), 'ApiManualConfig', {
+      env: { account: '123456789012', region: 'us-east-2' },
+      environmentName: 'demo',
+      apiAssetPath: artifact,
+      configureEnvironmentInLambda: true,
+    }),
+  );
+  assert.doesNotMatch(
+    JSON.stringify(template.toJSON()),
+    /DatabaseUrl|JwtSecret|IdentityTokenSecret|HmacSecret|StaffSecretKey/,
+  );
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    Environment: {
+      Variables: {
+        CONFIG_PARAMETER_PREFIX: Match.absent(),
+        DATABASE_URL: Match.absent(),
+      },
+    },
+  });
+  template.resourceCountIs('AWS::Lambda::Version', 0);
+  template.resourceCountIs('AWS::Lambda::Alias', 0);
 });

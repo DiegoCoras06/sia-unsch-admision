@@ -40,11 +40,12 @@ const stackConfig = {
   ...(boundaryName ? { permissionsBoundary: PermissionsBoundary.fromName(boundaryName) } : {}),
 };
 const configSource = String(app.node.tryGetContext('configSource') ?? 'ssm');
-if (configSource !== 'ssm' && configSource !== 'environment') {
-  throw new Error('El contexto configSource debe ser ssm o environment.');
+if (configSource !== 'ssm' && configSource !== 'environment' && configSource !== 'lambda') {
+  throw new Error('El contexto configSource debe ser ssm, environment o lambda.');
 }
 const runtime = {
   environmentName,
+  configureEnvironmentInLambda: configSource === 'lambda',
   ...(configSource === 'ssm' && {
     configParameterPrefix: String(app.node.tryGetContext('configParameterPrefix') ?? `/sia-unsch/${environmentName}`),
     kmsKeyArn: app.node.tryGetContext('configKmsKeyArn') as string | undefined,

@@ -121,8 +121,10 @@ diff con `--method=template` sobre ese mismo ensamblado.
 
 Para la demo con `configSource=environment`, suministrar una URL de PostgreSQL de un usuario de aplicación con
 permisos limitados sobre una base con datos sintéticos. La cuenta maestra queda reservada para tareas de
-administración y migraciones. Los valores se introducen mediante los parámetros enmascarados descritos en la
-[guía de infraestructura](../README.md#demo-docente-con-variables-de-lambda).
+administración y migraciones. Los parámetros enmascarados de ese modo se describen en la
+[guía de infraestructura](../README.md#alternativa-con-parámetros-enmascarados-de-cloudformation). Para la
+demostración docente, `configSource=lambda` permite introducir los secretos directamente en Lambda, según el
+[procedimiento de demo](../DEMO.md#configuración-y-validación-tras-la-autorización).
 
 ```powershell
 npm.cmd run synth -w @sia/infra -- --profile sia-unsch-deploy --region us-east-2 --no-lookups --no-staging -c runtimeBoundaryName=SIAUNSCHRuntimeBoundary

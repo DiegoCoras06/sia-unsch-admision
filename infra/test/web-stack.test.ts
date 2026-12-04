@@ -97,7 +97,9 @@ describe('WebStack CloudFront', () => {
     });
     template.resourceCountIs('AWS::CloudFront::ResponseHeadersPolicy', 1);
     template.resourceCountIs('AWS::CloudFront::Function', 1);
-    template.resourceCountIs('Custom::CDKBucketDeployment', 1);
+    template.hasResourceProperties('Custom::CDKBucketDeployment', { RetainOnDelete: false });
+    template.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 7 });
+    template.resourceCountIs('Custom::S3AutoDeleteObjects', 0);
 
     const app = new App();
     const customDomain = new WebStack(app, 'CustomDomain', {

@@ -6,6 +6,7 @@ import { Bucket } from 'aws-cdk-lib/aws-s3';
 export interface LambdaRuntimeConfig {
   readonly configParameterPrefix?: string;
   readonly kmsKeyArn?: string;
+  readonly configureEnvironmentInLambda?: boolean;
 }
 
 export function lambdaEnvironment(stack: Stack, name: string, config: LambdaRuntimeConfig) {
@@ -31,6 +32,7 @@ export function lambdaEnvironment(stack: Stack, name: string, config: LambdaRunt
   if (config.configParameterPrefix !== undefined) {
     return { ...environment, CONFIG_PARAMETER_PREFIX: config.configParameterPrefix };
   }
+  if (config.configureEnvironmentInLambda) return environment;
 
   const sensitiveParameter = (id: string, description: string, optional = false) =>
     new CfnParameter(stack, id, {

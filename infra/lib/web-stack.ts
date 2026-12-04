@@ -24,6 +24,7 @@ import {
   type BehaviorOptions,
 } from 'aws-cdk-lib/aws-cloudfront';
 import { HttpOrigin, S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
+import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { Bucket, BucketEncryption, ObjectOwnership, BlockPublicAccess } from 'aws-cdk-lib/aws-s3';
 import { BucketDeployment, Source } from 'aws-cdk-lib/aws-s3-deployment';
 import type { Construct } from 'constructs';
@@ -63,6 +64,7 @@ export class WebStack extends Stack {
     Tags.of(this).add('Project', 'sia-unsch-admision');
     Tags.of(this).add('Environment', props.environmentName);
     Tags.of(this).add('ManagedBy', 'aws-cdk');
+    const isDemo = props.environmentName === 'demo';
 
     this.webBucket = new Bucket(this, 'WebBucket', {
       blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
@@ -70,7 +72,7 @@ export class WebStack extends Stack {
       enforceSSL: true,
       objectOwnership: ObjectOwnership.BUCKET_OWNER_ENFORCED,
       removalPolicy: RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
+      autoDeleteObjects: !isDemo,
     });
 
     const securityHeaders = new ResponseHeadersPolicy(this, 'SecurityHeaders', {
@@ -233,6 +235,10 @@ export class WebStack extends Stack {
       distribution: this.distribution,
       distributionPaths: ['/*'],
       prune: true,
+      ...(isDemo && {
+        logGroup: new LogGroup(this, 'PortalDeployLogs', { retention: RetentionDays.ONE_WEEK }),
+        retainOnDelete: false,
+      }),
     });
 
     new CfnOutput(this, 'WebBucketName', { value: this.webBucket.bucketName });

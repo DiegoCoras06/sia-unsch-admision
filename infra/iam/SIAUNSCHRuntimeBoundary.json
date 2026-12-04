@@ -5,7 +5,11 @@
       "Sid": "WriteAppLogs",
       "Effect": "Allow",
       "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
-      "Resource": "arn:aws:logs:us-east-2:601068118284:log-group:/aws/lambda/SiaUnsch-demo-*"
+      "Resource": [
+        "arn:aws:logs:us-east-2:601068118284:log-group:/aws/lambda/SiaUnsch-demo-*",
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Api-*",
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Web-*"
+      ]
     },
     {
       "Sid": "LambdaManagedVpcInterfaces",

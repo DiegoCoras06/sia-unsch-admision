@@ -1,5 +1,5 @@
 import { CfnOutput, CfnParameter, Duration, Stack, Tags, type StackProps } from 'aws-cdk-lib';
-import { HttpApi, HttpMethod, PayloadFormatVersion } from 'aws-cdk-lib/aws-apigatewayv2';
+import { CfnStage, HttpApi, HttpMethod, PayloadFormatVersion } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpIamAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { Architecture, Code, Function, Runtime } from 'aws-cdk-lib/aws-lambda';
@@ -34,12 +34,20 @@ export class ApiStack extends Stack {
       memorySize: 1024,
       timeout: Duration.seconds(28),
       reservedConcurrentExecutions: 5,
-      logGroup: new LogGroup(this, 'ApiLogs', { retention: RetentionDays.TWO_WEEKS }),
+      logGroup: new LogGroup(this, 'ApiLogs', {
+        retention: props.environmentName === 'demo' ? RetentionDays.ONE_WEEK : RetentionDays.TWO_WEEKS,
+      }),
       environment: { ...environment, FRONTEND_ORIGIN: frontendOrigin.valueAsString },
     });
     connectLambda(this, apiFunction, props, environment.S3_BUCKET);
 
     const api = new HttpApi(this, 'HttpApi', { createDefaultStage: true });
+    if (props.environmentName === 'demo') {
+      (api.defaultStage!.node.defaultChild as CfnStage).defaultRouteSettings = {
+        throttlingRateLimit: 10,
+        throttlingBurstLimit: 20,
+      };
+    }
     api.addRoutes({
       path: '/api/{proxy+}',
       methods: [HttpMethod.ANY],
@@ -49,5 +57,6 @@ export class ApiStack extends Stack {
       ...(props.publicAccess ? {} : { authorizer: new HttpIamAuthorizer() }),
     });
     new CfnOutput(this, 'ApiUrl', { value: api.url! });
+    new CfnOutput(this, 'ApiFunctionName', { value: apiFunction.functionName });
   }
 }

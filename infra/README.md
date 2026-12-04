@@ -40,7 +40,10 @@ Si Windows impide renombrar un directorio temporal de artefactos, se pueden vali
 El [procedimiento de conectividad, IAM y bootstrap](iam/README.md) contiene el inventario de Ohio, las políticas
 para esta cuenta y el procedimiento para cargar los parámetros cifrados.
 
-### Demo docente con variables de Lambda
+El [plan de la demostración académica](DEMO.md) documenta la opción `configSource=lambda`, el presupuesto y la
+validación de Api y Web con secretos configurados directamente en Lambda.
+
+### Alternativa con parámetros enmascarados de CloudFormation
 
 Para presentar el portal en CloudFront y ejecutar la API con pagos e identidad simulados, sintetiza el modo
 `environment` y selecciona las pilas `SiaUnsch-demo-Api` y `SiaUnsch-demo-Web` para el despliegue.

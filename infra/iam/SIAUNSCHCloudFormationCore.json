@@ -165,7 +165,7 @@
       "Resource": "arn:aws:ssm:us-east-2:601068118284:parameter/cdk-bootstrap/hnb659fds/version"
     },
     {
-      "Sid": "CreateApiLogs",
+      "Sid": "CreateDemoLogs",
       "Effect": "Allow",
       "Action": [
         "logs:CreateLogGroup",
@@ -175,7 +175,10 @@
         "logs:GetDataProtectionPolicy",
         "logs:DescribeIndexPolicies"
       ],
-      "Resource": "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Api-*"
+      "Resource": [
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Api-*",
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Web-*"
+      ]
     },
     {
       "Sid": "DiscoverLogConfiguration",
