@@ -1,5 +1,8 @@
 # Demostración de SIA-UNSCH en AWS
 
+La [revisión previa con documentos](demo/PREFLIGHT.md) contiene el SQL que requiere aprobación, los permisos
+faltantes y la política de acceso al prefijo de archivos sintéticos.
+
 Cuenta del proyecto, región `us-east-2`. Escenario de una hora, de uno a cinco usuarios y hasta 1.000 solicitudes
 a la API. El portal usa el dominio HTTPS asignado por CloudFront.
 

@@ -7,6 +7,7 @@ export interface LambdaRuntimeConfig {
   readonly configParameterPrefix?: string;
   readonly kmsKeyArn?: string;
   readonly configureEnvironmentInLambda?: boolean;
+  readonly documentsKeyPrefix?: string;
 }
 
 export function lambdaEnvironment(stack: Stack, name: string, config: LambdaRuntimeConfig) {
@@ -24,6 +25,7 @@ export function lambdaEnvironment(stack: Stack, name: string, config: LambdaRunt
     FILE_STORAGE: 's3',
     S3_BUCKET: bucketName.valueAsString,
     S3_REGION: stack.region,
+    ...(config.documentsKeyPrefix && { S3_KEY_PREFIX: config.documentsKeyPrefix }),
     EMAIL_PROVIDER: 'console',
     IDENTITY_PROVIDER: 'mock',
     PAYMENTS_PROVIDER: 'mock',
@@ -89,5 +91,14 @@ export function connectLambda(stack: Stack, fn: Function, config: LambdaRuntimeC
     }
   }
   const bucket = Bucket.fromBucketName(stack, 'ExistingDocumentsBucket', documentsBucketName);
-  bucket.grantReadWrite(fn);
+  if (config.documentsKeyPrefix) {
+    fn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+        resources: [bucket.arnForObjects(`${config.documentsKeyPrefix}/*`)],
+      }),
+    );
+  } else {
+    bucket.grantReadWrite(fn);
+  }
 }

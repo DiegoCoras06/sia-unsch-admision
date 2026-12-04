@@ -89,7 +89,7 @@
       "Sid": "UsePrivateDocuments",
       "Effect": "Allow",
       "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027/*",
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-demo/*",
       "Condition": {
         "StringEquals": {
           "s3:ResourceAccount": "601068118284"

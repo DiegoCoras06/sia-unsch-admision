@@ -129,7 +129,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
   const storage =
     overrides.storage ??
     (env.FILE_STORAGE === 's3' && env.S3_BUCKET
-      ? new S3FileStorage({ bucket: env.S3_BUCKET, region: env.S3_REGION })
+      ? new S3FileStorage({ bucket: env.S3_BUCKET, region: env.S3_REGION, keyPrefix: env.S3_KEY_PREFIX })
       : new LocalFileStorage(path.join(backendDir, '.dev-storage')));
   logger.info(
     { storage: env.FILE_STORAGE, bucket: env.FILE_STORAGE === 's3' ? env.S3_BUCKET : undefined },

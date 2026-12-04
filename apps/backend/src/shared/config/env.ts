@@ -23,6 +23,10 @@ const schema = z
     // Archivos privados (ADR-010): 'local' en desarrollo (apps/backend/.dev-storage) o 's3' (bucket privado).
     FILE_STORAGE: z.enum(['local', 's3']).default('local'),
     S3_BUCKET: z.string().min(3).max(63).optional(),
+    S3_KEY_PREFIX: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/)
+      .optional(),
     S3_REGION: z.string().default('us-east-2'),
     /** Pasarela de pagos (ADR-024): 'culqi' cobra tarjeta y Yape; 'mock' la simula en desarrollo y pruebas. */
     PAYMENTS_PROVIDER: z.enum(['mock', 'culqi']).default('mock'),

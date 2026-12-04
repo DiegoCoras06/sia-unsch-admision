@@ -1,0 +1,79 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DiscoverNetworkInOhio",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeVpcs",
+        "ec2:DescribeVpcAttribute",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeRouteTables",
+        "ec2:DescribeVpcEndpoints"
+      ],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-2" } }
+    },
+    {
+      "Sid": "UseOnlyTheExistingProjectVpc",
+      "Effect": "Allow",
+      "Action": ["ec2:CreateSubnet", "ec2:CreateRouteTable", "ec2:CreateVpcEndpoint"],
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:vpc/vpc-044161094936baa29"
+    },
+    {
+      "Sid": "CreateTaggedDemoSubnetAndRouteTable",
+      "Effect": "Allow",
+      "Action": ["ec2:CreateSubnet", "ec2:CreateRouteTable"],
+      "Resource": ["arn:aws:ec2:us-east-2:601068118284:subnet/*", "arn:aws:ec2:us-east-2:601068118284:route-table/*"],
+      "Condition": { "StringEquals": { "aws:RequestTag/SIAUNSCHDemoNetwork": "academic-demo" } }
+    },
+    {
+      "Sid": "CreateTaggedS3Endpoint",
+      "Effect": "Allow",
+      "Action": "ec2:CreateVpcEndpoint",
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:vpc-endpoint/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:VpceServiceName": "com.amazonaws.us-east-2.s3",
+          "aws:RequestTag/SIAUNSCHDemoNetwork": "academic-demo"
+        }
+      }
+    },
+    {
+      "Sid": "UseOnlyTaggedRouteTablesForTheEndpoint",
+      "Effect": "Allow",
+      "Action": "ec2:CreateVpcEndpoint",
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:route-table/*",
+      "Condition": { "StringEquals": { "ec2:ResourceTag/SIAUNSCHDemoNetwork": "academic-demo" } }
+    },
+    {
+      "Sid": "AssociateOnlyDemoNetworks",
+      "Effect": "Allow",
+      "Action": "ec2:AssociateRouteTable",
+      "Resource": ["arn:aws:ec2:us-east-2:601068118284:subnet/*", "arn:aws:ec2:us-east-2:601068118284:route-table/*"],
+      "Condition": { "StringEquals": { "ec2:ResourceTag/SIAUNSCHDemoNetwork": "academic-demo" } }
+    },
+    {
+      "Sid": "TagOnlyWhenCreatingDemoResources",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": [
+        "arn:aws:ec2:us-east-2:601068118284:subnet/*",
+        "arn:aws:ec2:us-east-2:601068118284:route-table/*",
+        "arn:aws:ec2:us-east-2:601068118284:vpc-endpoint/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "ec2:CreateAction": ["CreateSubnet", "CreateRouteTable", "CreateVpcEndpoint"],
+          "aws:RequestTag/SIAUNSCHDemoNetwork": "academic-demo"
+        }
+      }
+    },
+    {
+      "Sid": "InspectOnlyExistingDocumentsCors",
+      "Effect": "Allow",
+      "Action": "s3:GetBucketCORS",
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027"
+    }
+  ]
+}

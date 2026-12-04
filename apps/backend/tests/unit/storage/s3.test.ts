@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { describe, expect, it, jest } from '@jest/globals';
 import { S3FileStorage } from '../../../src/shared/storage/s3-file-storage.js';
 
@@ -55,5 +55,34 @@ describe('Almacenamiento en S3 (ADR-010)', () => {
     expect(decodeURIComponent(url.searchParams.get('response-content-disposition') ?? '')).toContain(
       'Certificado de estudios.pdf',
     );
+  });
+
+  it('aísla todas las operaciones y firmas en el prefijo de la demo', async () => {
+    const demo = new S3FileStorage({
+      bucket: 'sia-unsch-documentos',
+      region: 'us-east-2',
+      keyPrefix: 'sia-unsch-demo',
+      client,
+    });
+    const logicalKey = 'expedientes/x.pdf';
+    const expectedKey = `sia-unsch-demo/${logicalKey}`;
+    const send = jest.spyOn(client, 'send').mockImplementation(async () => ({}));
+    try {
+      await demo.put(logicalKey, Buffer.from('%PDF'), 'application/pdf');
+      await demo.get(logicalKey);
+      await demo.delete(logicalKey);
+      expect(
+        send.mock.calls.map(
+          ([command]) => (command as PutObjectCommand | GetObjectCommand | DeleteObjectCommand).input.Key,
+        ),
+      ).toEqual([expectedKey, expectedKey, expectedKey]);
+      expect((await demo.presignUpload(logicalKey, 'application/pdf', 1024)).fields['key']).toBe(expectedKey);
+      expect(new URL(await demo.presignDownload(logicalKey, 'x.pdf', 'application/pdf')).pathname).toBe(
+        `/${expectedKey}`,
+      );
+      await expect(demo.get('../expedientes/x.pdf')).rejects.toThrow('Clave de archivo inválida');
+    } finally {
+      send.mockRestore();
+    }
   });
 });

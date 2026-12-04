@@ -12,15 +12,23 @@ import type { FileStorage, PresignedUpload } from './file-storage.js';
 export class S3FileStorage implements FileStorage {
   private readonly s3: S3Client;
 
-  constructor(private readonly cfg: { bucket: string; region: string; client?: S3Client }) {
+  constructor(private readonly cfg: { bucket: string; region: string; keyPrefix?: string; client?: S3Client }) {
     this.s3 = cfg.client ?? new S3Client({ region: cfg.region });
+  }
+
+  private objectKey(key: string): string {
+    if (!this.cfg.keyPrefix) return key;
+    if (key.includes('\\') || key.split('/').some((segment) => !segment || segment === '.' || segment === '..')) {
+      throw new Error('Clave de archivo inválida');
+    }
+    return `${this.cfg.keyPrefix}/${key}`;
   }
 
   async put(key: string, content: Buffer, contentType: string): Promise<void> {
     await this.s3.send(
       new PutObjectCommand({
         Bucket: this.cfg.bucket,
-        Key: key,
+        Key: this.objectKey(key),
         Body: content,
         ContentType: contentType,
         ServerSideEncryption: 'AES256',
@@ -30,7 +38,7 @@ export class S3FileStorage implements FileStorage {
 
   async get(key: string): Promise<Buffer | null> {
     try {
-      const out = await this.s3.send(new GetObjectCommand({ Bucket: this.cfg.bucket, Key: key }));
+      const out = await this.s3.send(new GetObjectCommand({ Bucket: this.cfg.bucket, Key: this.objectKey(key) }));
       return out.Body ? Buffer.from(await out.Body.transformToByteArray()) : null;
     } catch (error) {
       if (error instanceof NoSuchKey || (error as { name?: string }).name === 'NoSuchKey') return null;
@@ -39,13 +47,13 @@ export class S3FileStorage implements FileStorage {
   }
 
   async delete(key: string): Promise<void> {
-    await this.s3.send(new DeleteObjectCommand({ Bucket: this.cfg.bucket, Key: key }));
+    await this.s3.send(new DeleteObjectCommand({ Bucket: this.cfg.bucket, Key: this.objectKey(key) }));
   }
 
   async presignUpload(key: string, contentType: string, maxBytes: number): Promise<PresignedUpload> {
     const { url, fields } = await createPresignedPost(this.s3, {
       Bucket: this.cfg.bucket,
-      Key: key,
+      Key: this.objectKey(key),
       Conditions: [
         ['content-length-range', 1, maxBytes],
         ['eq', '$Content-Type', contentType],
@@ -62,7 +70,7 @@ export class S3FileStorage implements FileStorage {
       this.s3,
       new GetObjectCommand({
         Bucket: this.cfg.bucket,
-        Key: key,
+        Key: this.objectKey(key),
         ResponseContentType: contentType,
         ResponseContentDisposition: `inline; filename*=UTF-8''${encodeURIComponent(safe)}`,
       }),

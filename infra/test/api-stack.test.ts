@@ -98,6 +98,7 @@ it('acepta cargar secretos en Lambda sin declararlos en la plantilla de la demo'
       environmentName: 'demo',
       apiAssetPath: artifact,
       configureEnvironmentInLambda: true,
+      documentsKeyPrefix: 'sia-unsch-demo',
     }),
   );
   assert.doesNotMatch(
@@ -109,9 +110,13 @@ it('acepta cargar secretos en Lambda sin declararlos en la plantilla de la demo'
       Variables: {
         CONFIG_PARAMETER_PREFIX: Match.absent(),
         DATABASE_URL: Match.absent(),
+        S3_KEY_PREFIX: 'sia-unsch-demo',
       },
     },
   });
   template.resourceCountIs('AWS::Lambda::Version', 0);
   template.resourceCountIs('AWS::Lambda::Alias', 0);
+  const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
+  assert.match(policies, /\/sia-unsch-demo\/\*/);
+  assert.doesNotMatch(policies, /s3:ListBucket/);
 });

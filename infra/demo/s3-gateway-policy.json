@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "OnlyDemoDocumentsFromDemoApi",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-demo/*",
+      "Condition": {
+        "ArnLike": {
+          "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-demo-Api-*"
+        },
+        "StringEquals": {
+          "s3:ResourceAccount": "601068118284"
+        }
+      }
+    }
+  ]
+}

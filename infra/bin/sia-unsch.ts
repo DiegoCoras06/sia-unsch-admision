@@ -46,6 +46,7 @@ if (configSource !== 'ssm' && configSource !== 'environment' && configSource !==
 const runtime = {
   environmentName,
   configureEnvironmentInLambda: configSource === 'lambda',
+  ...(configSource === 'lambda' && environmentName === 'demo' && { documentsKeyPrefix: 'sia-unsch-demo' }),
   ...(configSource === 'ssm' && {
     configParameterPrefix: String(app.node.tryGetContext('configParameterPrefix') ?? `/sia-unsch/${environmentName}`),
     kmsKeyArn: app.node.tryGetContext('configKmsKeyArn') as string | undefined,
