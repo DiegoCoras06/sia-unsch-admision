@@ -1,0 +1,262 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CreateBoundedProjectRoles",
+      "Effect": "Allow",
+      "Action": "iam:CreateRole",
+      "Resource": [
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Api-*",
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Worker-*",
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Web-*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::601068118284:policy/SIAUNSCHRuntimeBoundary"
+        }
+      }
+    },
+    {
+      "Sid": "ConfigureProjectRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:TagRole",
+        "iam:UntagRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Api-*",
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Worker-*",
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Web-*"
+      ]
+    },
+    {
+      "Sid": "AttachLambdaManagedPolicies",
+      "Effect": "Allow",
+      "Action": "iam:AttachRolePolicy",
+      "Resource": [
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Api-*",
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Worker-*",
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Web-*"
+      ],
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": [
+            "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+            "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "PassProjectRolesToLambda",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Api-*",
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Worker-*",
+        "arn:aws:iam::601068118284:role/SiaUnsch-demo-Web-*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "ReadLambdaVpc",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeVpcs",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeNetworkInterfaces"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "CreateProjectFunctions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateFunction",
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetRuntimeManagementConfig",
+        "lambda:GetFunctionRecursionConfig",
+        "lambda:GetFunctionScalingConfig",
+        "lambda:ListTags",
+        "lambda:TagResource"
+      ],
+      "Resource": [
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-*",
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Worker-*",
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Web-*"
+      ]
+    },
+    {
+      "Sid": "SetBackendConcurrency",
+      "Effect": "Allow",
+      "Action": "lambda:PutFunctionConcurrency",
+      "Resource": [
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-*",
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Worker-*"
+      ]
+    },
+    {
+      "Sid": "AllowGatewayInvoke",
+      "Effect": "Allow",
+      "Action": ["lambda:AddPermission", "lambda:GetPolicy"],
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-*",
+      "Condition": {
+        "StringEqualsIfExists": {
+          "lambda:Principal": "apigateway.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "AllowRulesInvoke",
+      "Effect": "Allow",
+      "Action": ["lambda:AddPermission", "lambda:GetPolicy"],
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Worker-*",
+      "Condition": {
+        "StringEqualsIfExists": {
+          "lambda:Principal": "events.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "ReadZippedAssets",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:GetObjectVersion"],
+      "Resource": "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2/*"
+    },
+    {
+      "Sid": "DecryptZippedAssets",
+      "Effect": "Allow",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "s3.us-east-2.amazonaws.com",
+          "kms:CallerAccount": "601068118284"
+        },
+        "ArnLike": {
+          "kms:EncryptionContext:aws:s3:arn": [
+            "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2",
+            "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ReadCdkMarker",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameter", "ssm:GetParameters"],
+      "Resource": "arn:aws:ssm:us-east-2:601068118284:parameter/cdk-bootstrap/hnb659fds/version"
+    },
+    {
+      "Sid": "CreateApiLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:TagResource",
+        "logs:ListTagsForResource",
+        "logs:GetDataProtectionPolicy",
+        "logs:DescribeIndexPolicies"
+      ],
+      "Resource": "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Api-*"
+    },
+    {
+      "Sid": "DiscoverLogConfiguration",
+      "Effect": "Allow",
+      "Action": ["logs:DescribeLogGroups", "logs:DescribeResourcePolicies"],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "CreateWorkerMapping",
+      "Effect": "Allow",
+      "Action": "lambda:CreateEventSourceMapping",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        },
+        "ArnLike": {
+          "lambda:FunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Worker-*"
+        }
+      }
+    },
+    {
+      "Sid": "ReadWorkerMappings",
+      "Effect": "Allow",
+      "Action": ["lambda:GetEventSourceMapping", "lambda:ListTags"],
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:event-source-mapping:*"
+    },
+    {
+      "Sid": "TagWorkerMappings",
+      "Effect": "Allow",
+      "Action": "lambda:TagResource",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:event-source-mapping:*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "sia-unsch-admision"
+        }
+      }
+    },
+    {
+      "Sid": "CreateProjectEventRules",
+      "Effect": "Allow",
+      "Action": [
+        "events:PutRule",
+        "events:PutTargets",
+        "events:DescribeRule",
+        "events:ListTargetsByRule",
+        "events:TagResource",
+        "events:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:aws:events:us-east-2:601068118284:rule/SiaUnsch-demo-Worker-PublishOutbox*",
+        "arn:aws:events:us-east-2:601068118284:rule/SiaUnsch-demo-Worker-NotifyAndPublishResults*"
+      ]
+    },
+    {
+      "Sid": "CreateHttpApiAndChildren",
+      "Effect": "Allow",
+      "Action": "apigateway:POST",
+      "Resource": [
+        "arn:aws:apigateway:us-east-2::/apis",
+        "arn:aws:apigateway:us-east-2::/apis/*/integrations",
+        "arn:aws:apigateway:us-east-2::/apis/*/stages",
+        "arn:aws:apigateway:us-east-2::/apis/*/routes"
+      ]
+    },
+    {
+      "Sid": "ReadHttpApi",
+      "Effect": "Allow",
+      "Action": "apigateway:GET",
+      "Resource": ["arn:aws:apigateway:us-east-2::/apis", "arn:aws:apigateway:us-east-2::/apis/*"]
+    },
+    {
+      "Sid": "TagHttpApi",
+      "Effect": "Allow",
+      "Action": "apigateway:PATCH",
+      "Resource": "arn:aws:apigateway:us-east-2::/tags/arn:aws:apigateway:us-east-2::/apis/*"
+    }
+  ]
+}

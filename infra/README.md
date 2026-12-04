@@ -37,6 +37,9 @@ Si Windows impide renombrar un directorio temporal de artefactos, se pueden vali
 
 ## Primer despliegue en AWS
 
+El [procedimiento de conectividad, IAM y bootstrap](iam/README.md) contiene el inventario de Ohio, las políticas
+para esta cuenta y el procedimiento para cargar los parámetros cifrados.
+
 1. Usar un perfil de despliegue autorizado para CloudFormation y el bootstrap CDK de la cuenta en `us-east-2`.
    Validar el ARN de la identidad con STS antes de usarlo.
 2. Identificar subredes privadas existentes con acceso a RDS, SSM, S3 y SQS. Preparar un grupo de seguridad dedicado

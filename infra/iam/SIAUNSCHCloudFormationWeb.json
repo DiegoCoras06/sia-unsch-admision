@@ -1,0 +1,118 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvokeWebCustomResources",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Web-Custom*"
+    },
+    {
+      "Sid": "PublishWebCliLayer",
+      "Effect": "Allow",
+      "Action": ["lambda:PublishLayerVersion", "lambda:GetLayerVersion"],
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:layer:SiaUnsch-demo-Web-*"
+    },
+    {
+      "Sid": "CreatePortalBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:PutEncryptionConfiguration",
+        "s3:PutBucketPolicy",
+        "s3:PutBucketOwnershipControls",
+        "s3:PutBucketTagging",
+        "s3:TagResource"
+      ],
+      "Resource": "arn:aws:s3:::siaunsch-demo-web-*"
+    },
+    {
+      "Sid": "ReadPortalBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucket*",
+        "s3:GetAccelerateConfiguration",
+        "s3:GetAnalyticsConfiguration",
+        "s3:GetEncryptionConfiguration",
+        "s3:GetIntelligentTieringConfiguration",
+        "s3:GetInventoryConfiguration",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetMetricsConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:ListBucket",
+        "s3:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:s3:::siaunsch-demo-web-*"
+    },
+    {
+      "Sid": "CreateCloudFrontResources",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:CreateCachePolicy",
+        "cloudfront:CreateResponseHeadersPolicy",
+        "cloudfront:CreateOriginAccessControl",
+        "cloudfront:CreateDistribution",
+        "cloudfront:CreateDistributionWithTags"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadCloudFrontPolicies",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetCachePolicy",
+        "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:GetOriginAccessControl",
+        "cloudfront:GetDistribution",
+        "cloudfront:GetDistributionConfig"
+      ],
+      "Resource": [
+        "arn:aws:cloudfront::601068118284:cache-policy/*",
+        "arn:aws:cloudfront::601068118284:response-headers-policy/*",
+        "arn:aws:cloudfront::601068118284:origin-access-control/*",
+        "arn:aws:cloudfront::601068118284:distribution/*"
+      ]
+    },
+    {
+      "Sid": "CreateSpaRewrite",
+      "Effect": "Allow",
+      "Action": "cloudfront:CreateFunction",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "sia-unsch-admision"
+        }
+      }
+    },
+    {
+      "Sid": "PublishSpaRewrite",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:PublishFunction",
+        "cloudfront:DescribeFunction",
+        "cloudfront:GetFunction",
+        "cloudfront:ListTagsForResource",
+        "cloudfront:TagResource"
+      ],
+      "Resource": "arn:aws:cloudfront::601068118284:function/us-east-2SiaUnschdemoWebSpaRewrite*"
+    },
+    {
+      "Sid": "TagPortalDistribution",
+      "Effect": "Allow",
+      "Action": "cloudfront:TagResource",
+      "Resource": "arn:aws:cloudfront::601068118284:distribution/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "sia-unsch-admision"
+        }
+      }
+    },
+    {
+      "Sid": "ReadPortalDistributionTags",
+      "Effect": "Allow",
+      "Action": "cloudfront:ListTagsForResource",
+      "Resource": "arn:aws:cloudfront::601068118284:distribution/*"
+    }
+  ]
+}

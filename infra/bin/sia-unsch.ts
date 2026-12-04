@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { App } from 'aws-cdk-lib';
+import { App, PermissionsBoundary } from 'aws-cdk-lib';
 import { ApiStack } from '../lib/api-stack.js';
 import { WebStack } from '../lib/web-stack.js';
 import { WorkerStack } from '../lib/worker-stack.js';
@@ -34,6 +34,11 @@ const env = {
   ...(process.env['CDK_DEFAULT_ACCOUNT'] ? { account: process.env['CDK_DEFAULT_ACCOUNT'] } : {}),
   region,
 };
+const boundaryName = app.node.tryGetContext('runtimeBoundaryName') as string | undefined;
+const stackConfig = {
+  env,
+  ...(boundaryName ? { permissionsBoundary: PermissionsBoundary.fromName(boundaryName) } : {}),
+};
 const runtime = {
   environmentName,
   configParameterPrefix: String(app.node.tryGetContext('configParameterPrefix') ?? `/sia-unsch/${environmentName}`),
@@ -43,14 +48,14 @@ const runtime = {
 };
 
 new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
-  env,
+  ...stackConfig,
   ...runtime,
   apiAssetPath,
   publicAccess: String(app.node.tryGetContext('enablePublicApi')) === 'true',
 });
 
 new WebStack(app, `SiaUnsch-${environmentName}-Web`, {
-  env,
+  ...stackConfig,
   description: 'Portal Angular privado en S3, distribuido por CloudFront con API Gateway como segundo origen.',
   environmentName,
   frontendAssetPath,
@@ -61,7 +66,7 @@ new WebStack(app, `SiaUnsch-${environmentName}-Web`, {
 });
 
 new WorkerStack(app, `SiaUnsch-${environmentName}-Worker`, {
-  env,
+  ...stackConfig,
   ...runtime,
   description: 'Lambda Worker de SIA-UNSCH; consume la cola SQS existente y usa configuración cifrada en SSM.',
   workerAssetPath,

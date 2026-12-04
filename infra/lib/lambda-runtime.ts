@@ -55,7 +55,9 @@ export function connectLambda(stack: Stack, fn: Function, config: LambdaRuntimeC
   fn.addToRolePolicy(
     new PolicyStatement({
       actions: ['ssm:GetParametersByPath'],
-      resources: [stack.formatArn({ service: 'ssm', resource: `parameter${prefix}/*` })],
+      resources: [prefix, `${prefix}/*`].map((path) =>
+        stack.formatArn({ service: 'ssm', resource: `parameter${path}` }),
+      ),
     }),
   );
   if (config.kmsKeyArn) {

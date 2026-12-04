@@ -1,0 +1,192 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "BootstrapStack",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:CreateChangeSet",
+        "cloudformation:DescribeChangeSet",
+        "cloudformation:ExecuteChangeSet",
+        "cloudformation:DeleteChangeSet"
+      ],
+      "Resource": "arn:aws:cloudformation:us-east-2:601068118284:stack/CDKToolkit/*",
+      "Condition": {
+        "StringLike": {
+          "cloudformation:ChangeSetName": "cdk-bootstrap-change-set-*"
+        }
+      }
+    },
+    {
+      "Sid": "InspectBootstrapProgress",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:DescribeEvents",
+        "cloudformation:GetTemplate"
+      ],
+      "Resource": [
+        "arn:aws:cloudformation:us-east-2:601068118284:stack/CDKToolkit/*",
+        "arn:aws:cloudformation:us-east-2:601068118284:changeSet/cdk-bootstrap-change-set-*/*"
+      ]
+    },
+    {
+      "Sid": "ValidateBootstrapTemplate",
+      "Effect": "Allow",
+      "Action": ["cloudformation:GetTemplateSummary", "cloudformation:ValidateTemplate"],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "CreateBootstrapRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:CreateRole",
+        "iam:GetRole",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListRolePolicies",
+        "iam:GetRolePolicy",
+        "iam:DeleteRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-lookup-role-601068118284-us-east-2",
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-deploy-role-601068118284-us-east-2",
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-file-publishing-role-601068118284-us-east-2",
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-image-publishing-role-601068118284-us-east-2",
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-cfn-exec-role-601068118284-us-east-2"
+      ]
+    },
+    {
+      "Sid": "WriteBootstrapInlineRoles",
+      "Effect": "Allow",
+      "Action": ["iam:PutRolePolicy", "iam:DeleteRolePolicy"],
+      "Resource": [
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-lookup-role-601068118284-us-east-2",
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-deploy-role-601068118284-us-east-2",
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-file-publishing-role-601068118284-us-east-2",
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-image-publishing-role-601068118284-us-east-2"
+      ]
+    },
+    {
+      "Sid": "AttachLookupReadOnly",
+      "Effect": "Allow",
+      "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
+      "Resource": "arn:aws:iam::601068118284:role/cdk-hnb659fds-lookup-role-601068118284-us-east-2",
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        }
+      }
+    },
+    {
+      "Sid": "AttachDeploymentReadOnly",
+      "Effect": "Allow",
+      "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
+      "Resource": "arn:aws:iam::601068118284:role/cdk-hnb659fds-deploy-role-601068118284-us-east-2",
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": "arn:aws:iam::aws:policy/AWSCloudFormationReadOnlyAccess"
+        }
+      }
+    },
+    {
+      "Sid": "AttachProjectExecutionPolicies",
+      "Effect": "Allow",
+      "Action": ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
+      "Resource": "arn:aws:iam::601068118284:role/cdk-hnb659fds-cfn-exec-role-601068118284-us-east-2",
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": [
+            "arn:aws:iam::601068118284:policy/SIAUNSCHCloudFormationCore",
+            "arn:aws:iam::601068118284:policy/SIAUNSCHCloudFormationWeb"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyAdministrator",
+      "Effect": "Deny",
+      "Action": "iam:AttachRolePolicy",
+      "Resource": [
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-lookup-role-601068118284-us-east-2",
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-deploy-role-601068118284-us-east-2",
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-file-publishing-role-601068118284-us-east-2",
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-image-publishing-role-601068118284-us-east-2",
+        "arn:aws:iam::601068118284:role/cdk-hnb659fds-cfn-exec-role-601068118284-us-east-2"
+      ],
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": "arn:aws:iam::aws:policy/AdministratorAccess"
+        }
+      }
+    },
+    {
+      "Sid": "CreateBootstrapBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:PutBucketAcl",
+        "s3:PutEncryptionConfiguration",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:PutBucketVersioning",
+        "s3:PutLifecycleConfiguration",
+        "s3:PutBucketPolicy",
+        "s3:PutBucketTagging",
+        "s3:TagResource"
+      ],
+      "Resource": "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2"
+    },
+    {
+      "Sid": "ReadBootstrapBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucket*",
+        "s3:GetAccelerateConfiguration",
+        "s3:GetAnalyticsConfiguration",
+        "s3:GetEncryptionConfiguration",
+        "s3:GetIntelligentTieringConfiguration",
+        "s3:GetInventoryConfiguration",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetMetricsConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:ListBucket",
+        "s3:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2"
+    },
+    {
+      "Sid": "CreateBootstrapRepository",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:CreateRepository",
+        "ecr:DescribeRepositories",
+        "ecr:PutLifecyclePolicy",
+        "ecr:GetLifecyclePolicy",
+        "ecr:SetRepositoryPolicy",
+        "ecr:GetRepositoryPolicy",
+        "ecr:TagResource",
+        "ecr:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:ecr:us-east-2:601068118284:repository/cdk-hnb659fds-container-assets-601068118284-us-east-2"
+    },
+    {
+      "Sid": "WriteBootstrapMarker",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:PutParameter",
+        "ssm:AddTagsToResource",
+        "ssm:GetParameter",
+        "ssm:GetParameters",
+        "ssm:ListTagsForResource"
+      ],
+      "Resource": "arn:aws:ssm:us-east-2:601068118284:parameter/cdk-bootstrap/hnb659fds/version"
+    }
+  ]
+}

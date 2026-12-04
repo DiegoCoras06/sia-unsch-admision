@@ -1,0 +1,156 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "WriteAppLogs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
+      "Resource": "arn:aws:logs:us-east-2:601068118284:log-group:/aws/lambda/SiaUnsch-demo-*"
+    },
+    {
+      "Sid": "LambdaManagedVpcInterfaces",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateNetworkInterface",
+        "ec2:DeleteNetworkInterface",
+        "ec2:AssignPrivateIpAddresses",
+        "ec2:UnassignPrivateIpAddresses",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeSubnets"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "BlockEniChangesFromFunctionCode",
+      "Effect": "Deny",
+      "Action": [
+        "ec2:CreateNetworkInterface",
+        "ec2:DeleteNetworkInterface",
+        "ec2:AssignPrivateIpAddresses",
+        "ec2:UnassignPrivateIpAddresses"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ArnLike": {
+          "lambda:SourceFunctionArn": [
+            "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-*",
+            "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Worker-*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ReadApplicationSettings",
+      "Effect": "Allow",
+      "Action": "ssm:GetParametersByPath",
+      "Resource": [
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo",
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/*"
+      ]
+    },
+    {
+      "Sid": "DecryptApplicationSettings",
+      "Effect": "Allow",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "ssm.us-east-2.amazonaws.com",
+          "kms:CallerAccount": "601068118284"
+        },
+        "ArnLike": {
+          "kms:EncryptionContext:PARAMETER_ARN": "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/*"
+        }
+      }
+    },
+    {
+      "Sid": "UseMainEventsQueue",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:GetQueueAttributes",
+        "sqs:GetQueueUrl",
+        "sqs:SendMessage",
+        "sqs:ReceiveMessage",
+        "sqs:DeleteMessage",
+        "sqs:ChangeMessageVisibility"
+      ],
+      "Resource": "arn:aws:sqs:us-east-2:601068118284:sia-unsch-events"
+    },
+    {
+      "Sid": "UsePrivateDocuments",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027/*",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "601068118284"
+        }
+      }
+    },
+    {
+      "Sid": "ReadCdkPortalAssets",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:GetObjectVersion"],
+      "Resource": "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2/*"
+    },
+    {
+      "Sid": "DecryptCdkPortalAssets",
+      "Effect": "Allow",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "s3.us-east-2.amazonaws.com",
+          "kms:CallerAccount": "601068118284"
+        },
+        "ArnLike": {
+          "kms:EncryptionContext:aws:s3:arn": [
+            "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2",
+            "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ManagePortalObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:GetObjectVersion",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion",
+        "s3:AbortMultipartUpload"
+      ],
+      "Resource": "arn:aws:s3:::siaunsch-demo-web-*/*"
+    },
+    {
+      "Sid": "ManageOnlyPortalBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucketLocation",
+        "s3:GetBucketPolicy",
+        "s3:PutBucketPolicy",
+        "s3:ListBucket",
+        "s3:ListBucketVersions"
+      ],
+      "Resource": "arn:aws:s3:::siaunsch-demo-web-*"
+    },
+    {
+      "Sid": "InvalidatePortalCache",
+      "Effect": "Allow",
+      "Action": ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
+      "Resource": "arn:aws:cloudfront::601068118284:distribution/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "sia-unsch-admision"
+        }
+      }
+    }
+  ]
+}

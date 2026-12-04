@@ -1,0 +1,39 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CreateDemoSecureParameters",
+      "Effect": "Allow",
+      "Action": "ssm:PutParameter",
+      "Resource": [
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/DATABASE_URL",
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/JWT_SECRET",
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/IDENTITY_TOKEN_SECRET",
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/HMAC_SECRET",
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/STAFF_SECRET_KEY"
+      ],
+      "Condition": {
+        "StringEqualsIfExists": {
+          "ssm:Overwrite": "false"
+        }
+      }
+    },
+    {
+      "Sid": "PreventUpdatingDemoParameters",
+      "Effect": "Deny",
+      "Action": "ssm:PutParameter",
+      "Resource": [
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/DATABASE_URL",
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/JWT_SECRET",
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/IDENTITY_TOKEN_SECRET",
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/HMAC_SECRET",
+        "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/STAFF_SECRET_KEY"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "ssm:Overwrite": "true"
+        }
+      }
+    }
+  ]
+}
