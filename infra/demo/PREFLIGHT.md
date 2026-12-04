@@ -1,5 +1,8 @@
 # Revisión previa a la demo con documentos
 
+El [registro de despliegue](AWS-DEPLOYMENT.md) recoge la ejecución posterior del SQL aprobado y el resultado del
+primer intento de crear Api.
+
 El despliegue de Api y Web está autorizado. El SQL que modifica PostgreSQL y cualquier variante con el Worker activo
 requieren su propia aprobación. Esta revisión no ejecutó cambios en AWS ni SQL sobre RDS.
 

@@ -1,0 +1,31 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowTaggingDuringHttpApiCreationInOhio",
+      "Effect": "Allow",
+      "Action": "apigateway:POST",
+      "Resource": "arn:aws:apigateway:us-east-2::/tags/arn%3Aaws%3Aapigateway%3Aus-east-2%3A%3A%2Fv2%2Fapis%2F*"
+    },
+    {
+      "Sid": "DetachOnlyLambdaPoliciesFromTheFailedDemoRole",
+      "Effect": "Allow",
+      "Action": "iam:DetachRolePolicy",
+      "Resource": "arn:aws:iam::601068118284:role/SiaUnsch-demo-Api-ApiFunctionServiceRole52B9747B-omscU9OdKHbO",
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": [
+            "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+            "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "RemoveOnlyTheRoleFromTheFailedDemoAttempt",
+      "Effect": "Allow",
+      "Action": ["iam:DeleteRole", "iam:DeleteRolePolicy"],
+      "Resource": "arn:aws:iam::601068118284:role/SiaUnsch-demo-Api-ApiFunctionServiceRole52B9747B-omscU9OdKHbO"
+    }
+  ]
+}
