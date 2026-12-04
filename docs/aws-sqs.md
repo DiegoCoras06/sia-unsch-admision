@@ -18,7 +18,8 @@ El rol Lambda obtiene de SSM únicamente los nombres permitidos: `DATABASE_URL`,
 ## IAM de mínimo privilegio
 
 - Worker: permisos de consumo generados por `SqsEventSource` solo sobre `sia-unsch-events`, lectura `ssm:GetParametersByPath` solo bajo el prefijo y logs básicos de Lambda.
-- API: CDK prepara `EventsPublisherPolicy` con únicamente `sqs:SendMessage` sobre la cola principal. En Sprint 3 debe adjuntarse al rol de ejecución de la API.
+- La API registra los eventos en la outbox de PostgreSQL. El Worker tiene `sqs:SendMessage` sobre la cola principal
+  para publicar los eventos de la outbox cuando EventBridge ejecute `outbox.dispatch`.
 - DLQ: el worker no recibe permisos para consumirla ni vaciarla automáticamente.
 - Si los SecureString usan una clave KMS administrada por el cliente, se proporciona `configKmsKeyArn`; `kms:Decrypt` queda limitado a esa ARN.
 
@@ -46,9 +47,10 @@ La validación del 26/11/2026 confirmó `SendMessage`, lectura de ambas colas y 
 
 1. Crear los SecureString requeridos bajo `/sia-unsch/demo` usando una sesión administrativa temporal; no copiar valores al repositorio.
 2. Verificar con `npm run rds:status` la migración de la outbox, aplicada el 26/11/2026.
-3. Sintetizar y revisar `SiaUnsch-demo-Worker`.
-4. Adjuntar la política de publicación al rol de la API.
-5. Desplegar exclusivamente con autorización expresa.
+3. Sintetizar y revisar `SiaUnsch-demo-Worker` con las subredes, grupos de seguridad y bucket existentes indicados en
+   la [guía de infraestructura](../infra/README.md).
+4. Desplegar el Worker con los disparadores desactivados y verificar el acceso a SSM y PostgreSQL.
+5. Activar el consumo SQS y las tareas de EventBridge con `-c enableWorkerProcessing=true` durante la validación.
 6. Validar primero con `EMAIL_PROVIDER=console` y direcciones `@example.com`.
 7. Verificar un duplicado y un poison message hasta la DLQ; registrar evidencia de CloudWatch sin PII.
 

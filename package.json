@@ -26,7 +26,7 @@
     "format:check": "prettier --check --ignore-unknown apps packages infra scripts calidad docs specs *.json *.md *.mjs",
     "infra:typecheck": "npm run typecheck -w @sia/infra",
     "infra:test": "npm run test -w @sia/infra",
-    "infra:synth": "npm run build -w @sia/frontend && npm run synth -w @sia/infra",
+    "infra:synth": "npm run build && npm run synth -w @sia/infra",
     "rds:check": "npm run rds:check -w @sia/backend",
     "rds:status": "npm run rds:status -w @sia/backend",
     "rds:setup": "npm run rds:setup -w @sia/backend",

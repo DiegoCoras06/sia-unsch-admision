@@ -1,6 +1,8 @@
-# Infraestructura web con AWS CDK
+# Infraestructura de SIA-UNSCH con AWS CDK
 
-Preparación local de la pila `Web` definida por ADR-009. Esta carpeta **no despliega recursos** durante Sprint 2.
+CDK sintetiza las pilas `Api`, `Worker` y `Web` en `us-east-2`. Las dos funciones Lambda usan Node.js 22 ARM64 y se
+configuran con subredes, grupos de seguridad y un bucket de documentos existentes. RDS y las colas SQS permanecen bajo
+su gestión actual.
 
 ## Recursos sintetizados
 
@@ -13,7 +15,8 @@ Preparación local de la pila `Web` definida por ADR-009. Esta carpeta **no desp
 - cabeceras de seguridad e invalidación después de publicar Angular;
 - reescritura de rutas de la SPA mediante CloudFront Function, excluyendo `/api/*`.
 
-El dominio de API Gateway se recibe como parámetro de CloudFormation para no duplicar la futura pila `Api`:
+La pila `Web` recibe el host del resultado `ApiUrl` de la pila `Api`. El stage predeterminado de HTTP API permite dejar
+`apiOriginPath` vacío.
 
 ```text
 ApiOriginDomainName=abc123.execute-api.us-east-2.amazonaws.com
@@ -24,10 +27,37 @@ ApiOriginDomainName=abc123.execute-api.us-east-2.amazonaws.com
 ```powershell
 npm run infra:typecheck
 npm run infra:test
-npm run infra:synth
+npm run build
+npm run synth -w @sia/infra
 ```
 
-`infra:synth` compila Angular y genera `infra/cdk.out/`; no ejecuta `cdk deploy` ni usa credenciales para crear recursos.
+La síntesis genera las plantillas y los manifiestos de los paquetes en `infra/cdk.out/`.
+Si Windows impide renombrar un directorio temporal de artefactos, se pueden validar las plantillas con
+`npm run synth -w @sia/infra -- --no-lookups --no-staging`.
+
+## Primer despliegue en AWS
+
+1. Usar un perfil de despliegue autorizado para CloudFormation y el bootstrap CDK de la cuenta en `us-east-2`.
+   Validar el ARN de la identidad con STS antes de usarlo.
+2. Identificar subredes privadas existentes con acceso a RDS, SSM, S3 y SQS. Preparar un grupo de seguridad dedicado
+   para Lambda y autorizarlo en el grupo de RDS por TCP 5432. Pasar estos valores como `LambdaSubnetIds` y
+   `LambdaSecurityGroupIds` a las pilas `Api` y `Worker`.
+3. Confirmar la configuración y las migraciones de RDS. Crear en SSM los parámetros SecureString `DATABASE_URL`,
+   `JWT_SECRET`, `IDENTITY_TOKEN_SECRET` y `HMAC_SECRET` bajo `/sia-unsch/demo`. Si se usa KMS propio, configurar
+   `configKmsKeyArn` y permitir descifrado a los roles Lambda. Introducir los valores directamente en AWS.
+4. Proporcionar `DocumentsBucketName` con el bucket privado existente. Revisar su política y su CORS para las subidas
+   prefirmadas cuando se conozca el dominio del portal.
+5. Revisar `cdk diff` y desplegar primero `Api`. La ruta `/api/*` empieza con autorización IAM. Validar una petición
+   firmada a `/api/v1/health/ready` y una consulta al catálogo antes de conectar CloudFront.
+6. Desplegar `Worker` con el consumo SQS y las reglas de EventBridge desactivadas. Validar el arranque con un lote
+   vacío (`{"Records":[]}`). Activar con `-c enableWorkerProcessing=true` cuando la cola y la base estén listas para
+   recibir eventos. Mantener las tareas diarias de retención fuera de esta primera activación.
+7. Desplegar `Web` con el host de API Gateway. Configurar `FrontendOrigin`, CORS de documentos e integraciones de
+   aplicación antes de habilitar `-c enablePublicApi=true`. Verificar el portal, autenticación, inscripción y eventos
+   con datos sintéticos antes de habilitar el acceso a postulantes.
+
+La configuración de esta primera versión conserva la pasarela simulada y el correo por consola. Para habilitar pagos
+o notificaciones reales, preparar los proveedores y sus permisos antes de la publicación.
 
 ## HTTPS y dominio
 

@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, before, it } from 'node:test';
+import { App } from 'aws-cdk-lib';
+import { Template } from 'aws-cdk-lib/assertions';
+import { ApiStack } from '../lib/api-stack.js';
+
+let artifact: string;
+before(() => {
+  artifact = mkdtempSync(path.join(tmpdir(), 'sia-api-'));
+  writeFileSync(path.join(artifact, 'lambda-api.mjs'), 'export const handler = async () => ({});');
+});
+after(() => rmSync(artifact, { recursive: true, force: true }));
+
+it('expone Express por HTTP API y se conecta a los recursos existentes', () => {
+  const template = Template.fromStack(
+    new ApiStack(new App(), 'ApiTest', {
+      env: { account: '123456789012', region: 'us-east-2' },
+      environmentName: 'demo',
+      apiAssetPath: artifact,
+      configParameterPrefix: '/sia-unsch/demo',
+    }),
+  );
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
+    RouteKey: 'ANY /api/{proxy+}',
+    AuthorizationType: 'AWS_IAM',
+  });
+  template.hasResourceProperties('AWS::ApiGatewayV2::Integration', {
+    IntegrationType: 'AWS_PROXY',
+    PayloadFormatVersion: '2.0',
+  });
+  template.hasResourceProperties('AWS::ApiGatewayV2::Stage', { StageName: '$default' });
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    Handler: 'lambda-api.handler',
+    Runtime: 'nodejs22.x',
+    Architectures: ['arm64'],
+    ReservedConcurrentExecutions: 5,
+    VpcConfig: { SubnetIds: { Ref: 'LambdaSubnetIds' }, SecurityGroupIds: { Ref: 'LambdaSecurityGroupIds' } },
+    Environment: {
+      Variables: {
+        CONFIG_PARAMETER_PREFIX: '/sia-unsch/demo',
+        DB_MAX_CONNECTIONS: '1',
+        FILE_STORAGE: 's3',
+        S3_BUCKET: { Ref: 'DocumentsBucketName' },
+      },
+    },
+  });
+  for (const resource of ['AWS::EC2::VPC', 'AWS::RDS::DBInstance', 'AWS::S3::Bucket', 'AWS::SQS::Queue']) {
+    template.resourceCountIs(resource, 0);
+  }
+  const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
+  assert.match(policies, /ssm:GetParametersByPath/);
+  assert.match(policies, /parameter\/sia-unsch\/demo\/\*/);
+  assert.doesNotMatch(policies, /sqs:/);
+});

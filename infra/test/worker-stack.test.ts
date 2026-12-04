@@ -10,11 +10,11 @@ import { WorkerStack } from '../lib/worker-stack.js';
 let artifact: string;
 before(() => {
   artifact = mkdtempSync(path.join(tmpdir(), 'sia-worker-'));
-  writeFileSync(path.join(artifact, 'lambda-worker.js'), 'export const handler = async () => ({});');
+  writeFileSync(path.join(artifact, 'lambda-worker.mjs'), 'export const handler = async () => ({});');
 });
 after(() => rmSync(artifact, { recursive: true, force: true }));
 
-const synth = () =>
+const synth = (enableProcessing = false) =>
   Template.fromStack(
     new WorkerStack(new App(), 'WorkerTest', {
       env: { account: '123456789012', region: 'us-east-2' },
@@ -23,6 +23,7 @@ const synth = () =>
       queueName: 'sia-unsch-events',
       deadLetterQueueName: 'sia-unsch-events-dlq',
       configParameterPrefix: '/sia-unsch/demo',
+      enableProcessing,
     }),
   );
 
@@ -41,10 +42,12 @@ describe('WorkerStack SQS', () => {
       Timeout: 30,
       MemorySize: 1024,
       ReservedConcurrentExecutions: 2,
-      Environment: { Variables: { EMAIL_PROVIDER: 'console', DB_MAX_CONNECTIONS: '1' } },
+      Environment: { Variables: { EMAIL_PROVIDER: 'console', DB_MAX_CONNECTIONS: '1', FILE_STORAGE: 's3' } },
+      VpcConfig: { SubnetIds: { Ref: 'LambdaSubnetIds' }, SecurityGroupIds: { Ref: 'LambdaSecurityGroupIds' } },
     });
     template.hasResourceProperties('AWS::Lambda::EventSourceMapping', {
       BatchSize: 10,
+      Enabled: false,
       FunctionResponseTypes: ['ReportBatchItemFailures'],
       ScalingConfig: { MaximumConcurrency: 2 },
     });
@@ -53,11 +56,24 @@ describe('WorkerStack SQS', () => {
   it('limita IAM a consumir la cola principal y leer el prefijo SSM', () => {
     const serialized = JSON.stringify(synth().findResources('AWS::IAM::Policy'));
     assert.match(serialized, /sqs:ReceiveMessage/);
+    assert.match(serialized, /sqs:SendMessage/);
     assert.match(serialized, /ssm:GetParametersByPath/);
     assert.doesNotMatch(serialized, /sqs:\*/);
     assert.doesNotMatch(serialized, /Resource":"\*"/);
-    synth().hasResourceProperties('AWS::IAM::ManagedPolicy', {
-      PolicyDocument: { Statement: [{ Action: 'sqs:SendMessage', Effect: 'Allow' }] },
-    });
+  });
+
+  it('solo activa SQS y las dos tareas programadas con la opción de procesamiento', () => {
+    const initial = synth();
+    initial.resourcePropertiesCountIs('AWS::Events::Rule', { State: 'DISABLED' }, 2);
+    const enabled = synth(true);
+    enabled.hasResourceProperties('AWS::Lambda::EventSourceMapping', { Enabled: true });
+    enabled.resourcePropertiesCountIs(
+      'AWS::Events::Rule',
+      { State: 'ENABLED', ScheduleExpression: 'rate(1 minute)' },
+      2,
+    );
+    for (const task of ['outbox.dispatch', 'notifications.tick']) {
+      assert.match(JSON.stringify(enabled.findResources('AWS::Events::Rule')), new RegExp(task));
+    }
   });
 });
