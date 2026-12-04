@@ -83,9 +83,9 @@ los permisos condicionales que requiera AWS se confirman en el despliegue aproba
 
 ## 3. Bootstrap previsto y comprobaciones
 
-La cuenta regional carece de `CDKToolkit`, de los cinco roles estándar y de `/cdk-bootstrap/hnb659fds/version`.
-Antes de la aprobación, comprobar que el nombre de bucket y repositorio de bootstrap no estén ocupados por recursos
-ajenos. Las plantillas actuales requieren una versión de bootstrap de al menos 6.
+En el inventario inicial la cuenta regional carecía de `CDKToolkit`, de los cinco roles estándar y de
+`/cdk-bootstrap/hnb659fds/version`. El bootstrap de la demo en `us-east-2` terminó en `CREATE_COMPLETE` y publicó
+la versión `34`. Las plantillas actuales requieren una versión de bootstrap de al menos 6.
 
 Después de la autorización y de adjuntar la política temporal:
 
@@ -101,6 +101,12 @@ los roles de bootstrap. El bootstrap estándar incluye roles con permisos que ab
 Mantener la asunción de esos roles fuera del permiso temporal y revisar la confianza y el alcance de
 `sts:AssumeRole` antes de autorizar un despliegue de la aplicación.
 
+La primera versión de `SIAUNSCHBootstrapTemporary` aplicaba la condición `cloudformation:ChangeSetName` a
+`DescribeChangeSet`. CloudFormation rechazó esa lectura incluso con el nombre corto. El bootstrap se completó
+ejecutando un conjunto de cambios con nombre explícito tras comparar su plantilla original con la del CDK local.
+El JSON actualizado autoriza la lectura sobre `CDKToolkit` y conserva la condición de nombre para las operaciones
+que crean, ejecutan o eliminan conjuntos de cambios.
+
 Verificar `CREATE_COMPLETE`, el valor del marcador y la política adjunta a `cfn-exec`. Retirar
 `SIAUNSCHBootstrapTemporary`. El bootstrap sin artefactos tiene un costo fijo cercano a cero con la configuración
 indicada. El almacenamiento, por ejemplo, cuesta unos US$0,023 por 1 GB-mes en S3 Standard de Ohio; se cobran
@@ -112,6 +118,11 @@ también solicitudes y transferencias según uso. Los binarios actuales son ZIP 
 Antes de autorizar el primer despliegue, sintetizar con el límite y verificar que cada `AWS::IAM::Role` tenga
 `PermissionsBoundary`. Preparar los parámetros de red y el bucket de documentos existente. Volver a ejecutar el
 diff con `--method=template` sobre ese mismo ensamblado.
+
+Para la demo con `configSource=environment`, suministrar una URL de PostgreSQL de un usuario de aplicación con
+permisos limitados sobre una base con datos sintéticos. La cuenta maestra queda reservada para tareas de
+administración y migraciones. Los valores se introducen mediante los parámetros enmascarados descritos en la
+[guía de infraestructura](../README.md#demo-docente-con-variables-de-lambda).
 
 ```powershell
 npm.cmd run synth -w @sia/infra -- --profile sia-unsch-deploy --region us-east-2 --no-lookups --no-staging -c runtimeBoundaryName=SIAUNSCHRuntimeBoundary
