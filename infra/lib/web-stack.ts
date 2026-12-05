@@ -75,22 +75,33 @@ export class WebStack extends Stack {
       autoDeleteObjects: !isDemo,
     });
 
+    const commonSecurityHeaders = {
+      contentTypeOptions: { override: true },
+      referrerPolicy: {
+        referrerPolicy: HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
+        override: true,
+      },
+      strictTransportSecurity: {
+        accessControlMaxAge: Duration.days(365),
+        includeSubdomains: true,
+        preload: true,
+        override: true,
+      },
+      xssProtection: { protection: false, override: true },
+    };
     const securityHeaders = new ResponseHeadersPolicy(this, 'SecurityHeaders', {
       comment: 'Cabeceras defensivas comunes para Angular y la API (ADR-009).',
       securityHeadersBehavior: {
-        contentTypeOptions: { override: true },
+        ...commonSecurityHeaders,
         frameOptions: { frameOption: HeadersFrameOption.DENY, override: true },
-        referrerPolicy: {
-          referrerPolicy: HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
-          override: true,
-        },
-        strictTransportSecurity: {
-          accessControlMaxAge: Duration.days(365),
-          includeSubdomains: true,
-          preload: true,
-          override: true,
-        },
-        xssProtection: { protection: false, override: true },
+      },
+    });
+    const publicPdfHeaders = new ResponseHeadersPolicy(this, 'PublicPdfHeaders', {
+      comment: 'El visor de documentos públicos solo admite marcos del mismo origen.',
+      securityHeadersBehavior: {
+        ...commonSecurityHeaders,
+        frameOptions: { frameOption: HeadersFrameOption.SAMEORIGIN, override: true },
+        contentSecurityPolicy: { contentSecurityPolicy: "frame-ancestors 'self'", override: true },
       },
     });
 
@@ -177,6 +188,15 @@ export class WebStack extends Stack {
         functionAssociations: [{ function: spaRewrite, eventType: FunctionEventType.VIEWER_REQUEST }],
       },
       additionalBehaviors: {
+        '/docs/*.pdf': {
+          origin: s3Origin,
+          allowedMethods: AllowedMethods.ALLOW_GET_HEAD,
+          cachedMethods: CachedMethods.CACHE_GET_HEAD,
+          cachePolicy: staticAssetsCache,
+          compress: true,
+          responseHeadersPolicy: publicPdfHeaders,
+          viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        },
         ...Object.fromEntries(
           STATIC_ASSET_PATHS.map((pathPattern) => [
             pathPattern,

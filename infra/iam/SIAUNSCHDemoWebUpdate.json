@@ -1,0 +1,12 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UpdateOnlyTheExistingDemoDistribution",
+      "Effect": "Allow",
+      "Action": "cloudfront:UpdateDistribution",
+      "Resource": "arn:aws:cloudfront::601068118284:distribution/E10XWN59MTRIH0",
+      "Condition": { "StringEquals": { "aws:ResourceTag/Project": "sia-unsch-admision" } }
+    }
+  ]
+}

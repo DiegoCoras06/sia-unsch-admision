@@ -95,7 +95,7 @@ describe('WebStack CloudFront', () => {
         IPV6Enabled: true,
       },
     });
-    template.resourceCountIs('AWS::CloudFront::ResponseHeadersPolicy', 1);
+    template.resourceCountIs('AWS::CloudFront::ResponseHeadersPolicy', 2);
     template.resourceCountIs('AWS::CloudFront::Function', 1);
     template.hasResourceProperties('Custom::CDKBucketDeployment', { RetainOnDelete: false });
     template.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 7 });
@@ -119,6 +119,48 @@ describe('WebStack CloudFront', () => {
         },
       },
     });
+  });
+
+  it('permite incrustar solo los PDF públicos y únicamente desde el mismo origen', () => {
+    const template = synth();
+    const [pdfPolicy] = Object.keys(
+      template.findResources('AWS::CloudFront::ResponseHeadersPolicy', {
+        Properties: {
+          ResponseHeadersPolicyConfig: {
+            SecurityHeadersConfig: {
+              FrameOptions: { FrameOption: 'SAMEORIGIN', Override: true },
+              ContentSecurityPolicy: { ContentSecurityPolicy: "frame-ancestors 'self'", Override: true },
+            },
+          },
+        },
+      }),
+    );
+    const [defaultPolicy] = Object.keys(
+      template.findResources('AWS::CloudFront::ResponseHeadersPolicy', {
+        Properties: {
+          ResponseHeadersPolicyConfig: {
+            SecurityHeadersConfig: { FrameOptions: { FrameOption: 'DENY', Override: true } },
+          },
+        },
+      }),
+    );
+    assert(pdfPolicy);
+    assert(defaultPolicy);
+    const [distribution] = Object.values(template.findResources('AWS::CloudFront::Distribution'));
+    assert(distribution);
+    const config = distribution.Properties.DistributionConfig;
+    const pdfIndex = config.CacheBehaviors.findIndex(
+      (behavior: { PathPattern: string }) => behavior.PathPattern === '/docs/*.pdf',
+    );
+    const docsIndex = config.CacheBehaviors.findIndex(
+      (behavior: { PathPattern: string }) => behavior.PathPattern === '/docs/*',
+    );
+    assert(pdfIndex >= 0 && docsIndex > pdfIndex);
+    assert.deepEqual(config.CacheBehaviors[pdfIndex].ResponseHeadersPolicyId, { Ref: pdfPolicy });
+    assert.deepEqual(config.DefaultCacheBehavior.ResponseHeadersPolicyId, { Ref: defaultPolicy });
+    for (const [index, behavior] of config.CacheBehaviors.entries()) {
+      if (index !== pdfIndex) assert.deepEqual(behavior.ResponseHeadersPolicyId, { Ref: defaultPolicy });
+    }
   });
 
   it('exige certificado de us-east-1 cuando se prepara un dominio propio', () => {
