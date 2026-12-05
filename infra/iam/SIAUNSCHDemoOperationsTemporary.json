@@ -1,0 +1,45 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AdjustCorsOnlyForTheExistingDocumentsBucket",
+      "Effect": "Allow",
+      "Action": ["s3:GetBucketCORS", "s3:PutBucketCORS"],
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027",
+      "Condition": {
+        "StringEquals": { "s3:ResourceAccount": "601068118284" }
+      }
+    },
+    {
+      "Sid": "RemoveTheTemporaryAccessFromTheProjectSecurityGroup",
+      "Effect": "Allow",
+      "Action": "ec2:RevokeSecurityGroupIngress",
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:security-group/sg-0335f8d4bd0cc7d5e"
+    },
+    {
+      "Sid": "VerifyTheTemporaryAccessRuleBeforeAndAfterRevocation",
+      "Effect": "Allow",
+      "Action": ["ec2:DescribeSecurityGroups", "ec2:DescribeSecurityGroupRules"],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": { "aws:RequestedRegion": "us-east-2" }
+      }
+    },
+    {
+      "Sid": "DetachOnlyTheTemporaryDemoOperatorPolicies",
+      "Effect": "Allow",
+      "Action": "iam:DetachRolePolicy",
+      "Resource": "arn:aws:iam::601068118284:role/SIAUNSCHDeploymentRole",
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": [
+            "arn:aws:iam::601068118284:policy/SIAUNSCHBootstrapTemporary",
+            "arn:aws:iam::601068118284:policy/SIAUNSCHDemoNetworkTemporary",
+            "arn:aws:iam::601068118284:policy/SIAUNSCHDemoApiValidationTemporary",
+            "arn:aws:iam::601068118284:policy/SIAUNSCHDemoOperationsTemporary"
+          ]
+        }
+      }
+    }
+  ]
+}

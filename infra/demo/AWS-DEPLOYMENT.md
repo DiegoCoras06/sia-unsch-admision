@@ -50,6 +50,52 @@ no se conectó a PostgreSQL porque el perfil de despliegue no pudo configurarla 
    autenticación sintética y que Swagger y OpenAPI responden. Después desplegar CloudFront y, cuando se conozca
    su dominio HTTPS, añadir el origen exacto al CORS de S3.
 
+## Validación de Lambda y recuperación de la etapa
+
+Las políticas de validación y etiquetado quedaron adjuntas. La prueba `InvocationType=DryRun` devolvió `204` y
+la consulta de Lambda confirmó `arm64`, `1024` MB y `28` segundos. El grupo de logs del primer intento ya no
+existe, según `ResourceNotFoundException` al intentar eliminarlo con el permiso correcto.
+
+CloudFormation reintentó la pila con la misma plantilla, identificador y parámetros, conservando los recursos
+previos. La pila pasó a `UPDATE_FAILED`. Antes de volver a crear `$default`, el proveedor intentó borrar solo la
+etapa fallida y rechazó `apigateway:DELETE` para `.../apis/6cuitvvsg4/stages/$default`. La revisión de
+[SIAUNSCHDemoApiStageTagging](../iam/SIAUNSCHDemoApiStageTagging.json) concede ese permiso sobre la etapa exacta y
+las actualizaciones de la ruta y la función actuales. Aplicar esa revisión antes de reintentar la misma pila.
+
+La Lambda se configuró con los valores cifrados de la demo y se invocó directamente con eventos del formato
+de HTTP API. Lambda usó `sia_unsch_demo`, la CA de RDS y una conexión de PostgreSQL por entorno. Resultados:
+
+| Prueba directa en AWS | Resultado |
+| --------------------- | --------- |
+| `GET /api/v1/health/live` | `200` |
+| `GET /api/v1/health/ready` | `200`, PostgreSQL `ok` |
+| `POST /api/v1/auth/login` y `GET /api/v1/me` con cuenta sintética | `200` y `200` |
+| `GET /api/v1/me` sin sesión | `401` |
+| `GET /api/docs/` | `200`, interfaz Swagger |
+| `GET /api/openapi.json` | `200`, OpenAPI 3.1.0 con 194 rutas |
+
+### Revisión de IAM para completar Api y Web
+
+- **Api.** Se contrastaron los esquemas regionales de `AWS::ApiGatewayV2::Stage`, `AWS::ApiGatewayV2::Route` y
+  `AWS::Lambda::Function` con las políticas del repositorio. Recuperar requiere `DELETE` en `$default`. Actualizar
+  la ruta y mover la Lambda a las subredes dedicadas requiere permiso sobre la ruta y la función existentes.
+  Tras actualizar la configuración de Lambda por CloudFormation, volver a comprobar las variables y la conexión
+  antes de abrir el acceso. Para reemplazar la API en el futuro habría que volver a autorizar el etiquetado de su
+  creación. Para actualizar código o retirar recursos se deben acotar los permisos de mantenimiento a sus ARN.
+- **Web.** `cdk diff --method=template` muestra solo recursos nuevos de la pila de demo. Se contrastaron sus
+  recursos con los permisos de creación de S3, CloudFront, IAM, logs y la Lambda publicadora de Angular. Los
+  permisos de actualización general y borrado posterior no están en la política de creación. Registrar los ARN
+  propios de la Web al desplegarla para conceder permisos de mantenimiento o retiro únicamente sobre esos recursos.
+  Los roles disponibles pueden leer los esquemas de recursos, pero `iam:GetPolicy` y `iam:SimulatePrincipalPolicy`
+  devolvieron `AccessDenied`. La revisión de la política Web se basa en los JSON del repositorio, así que el
+  despliegue sigue siendo la prueba definitiva de sus permisos efectivos.
+- **Operación.** El CORS existente permite `http://127.0.0.1:4200`. El permiso de escritura de CORS solo se concede
+  para el bucket de documentos. Leer sus reglas justo antes de guardar y comparar antes y después. Los DryRun
+  confirmaron que falta `ec2:RevokeSecurityGroupIngress` en `sg-0335f8d4bd0cc7d5e`. AWS delimita esa acción por
+  grupo de seguridad. Obtener el ID de la regla TCP 5432 de `179.1.157.61/32`, retirar esa única regla y después
+  comparar las restantes. [SIAUNSCHDemoOperationsTemporary](../iam/SIAUNSCHDemoOperationsTemporary.json) reúne esos
+  permisos y permite retirar las políticas temporales delimitadas del operador.
+
 Mantener el acceso PostgreSQL temporal hasta validar Lambda. Retirar solo `179.1.157.61/32` de TCP 5432 al finalizar
 la administración de base de datos y comprobar la conexión desde Lambda. Tras las comprobaciones retirar la política
 de validación y el permiso del rol residual. Antes de retirar permisos de creación de API o etiquetado de etapas,

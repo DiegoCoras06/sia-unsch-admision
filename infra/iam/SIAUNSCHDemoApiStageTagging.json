@@ -9,6 +9,24 @@
       "Condition": {
         "StringEquals": { "aws:RequestedRegion": "us-east-2" }
       }
+    },
+    {
+      "Sid": "RecoverAndMaintainOnlyTheDefaultStage",
+      "Effect": "Allow",
+      "Action": ["apigateway:DELETE", "apigateway:PATCH"],
+      "Resource": "arn:aws:apigateway:us-east-2::/apis/6cuitvvsg4/stages/$default"
+    },
+    {
+      "Sid": "UpdateOnlyTheExistingDemoRoute",
+      "Effect": "Allow",
+      "Action": ["apigateway:PATCH", "apigateway:PUT"],
+      "Resource": "arn:aws:apigateway:us-east-2::/apis/6cuitvvsg4/routes/umx0h90"
+    },
+    {
+      "Sid": "UpdateOnlyTheExistingDemoLambdaConfiguration",
+      "Effect": "Allow",
+      "Action": "lambda:UpdateFunctionConfiguration",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-ApiFunctionCE271BD4-4GpykyOTjAYr"
     }
   ]
 }
