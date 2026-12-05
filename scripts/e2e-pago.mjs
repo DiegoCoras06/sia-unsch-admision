@@ -105,8 +105,8 @@ try {
   await page.click('button:has-text("Pagar con tarjeta")');
   await page.locator('.pay__ok').waitFor({ timeout: 20000 });
   step(`Constancia: ${(await page.locator('.pay__ok dl').innerText()).replace(/\s+/g, ' ').slice(0, 140)}`);
-  await page.locator('.receipt__status:not(.is-wait)').waitFor({ timeout: 15000 });
-  step(`Estado de la inscripción: ${(await page.locator('.receipt__status').innerText()).trim()}`);
+  await page.getByRole('heading', { name: 'Constancia de inscripción', exact: true }).waitFor({ timeout: 15000 });
+  step('La inscripción pasó de orden de pago a constancia de inscripción');
   await page.screenshot({ path: `${out}/3-pago-confirmado.png`, fullPage: true });
 
   // Ficha de inscripción con QR (spec 003, Historia 5): se descarga y su QR verifica.
