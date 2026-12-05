@@ -122,7 +122,7 @@ físicamente, el CDK creó `$default` como `DemoDefaultStage`. La Lambda, la API
 - Se retiró la regla `sgr-0d9cbe98cdc29d9d2` de PostgreSQL para `179.1.157.61/32` y se verificó que las otras
   tres reglas no cambiaron. La prueba de salud posterior confirmó acceso a RDS desde Lambda.
 
-## Estado de Web y permisos pendientes
+## Primer intento de Web y diagnóstico de IAM
 
 `SiaUnsch-demo-Web` preservó los recursos creados y quedó en `CREATE_FAILED`. La distribución `E10XWN59MTRIH0`
 está `Deployed` con el certificado predeterminado de CloudFront. Su bucket Angular
@@ -157,6 +157,34 @@ siguen siendo parte del mantenimiento de la demo.
 La cuenta sintética de postulante se puede consultar al ejecutar `infra/demo/Show-DemoAccess.ps1` en la sesión de
 Windows utilizada para el despliegue. El archivo de acceso está cifrado con DPAPI, excluido de Git y separado del
 almacén de secretos de Lambda. La ventana no muestra credenciales AWS, de PostgreSQL ni de personal.
+
+## Recuperación de Web y validación final
+
+El 5 de diciembre de 2026 se verificaron `SIAUNSCHCloudFormationWeb` `v2` y `SIAUNSCHRuntimeBoundary` `v3`.
+CloudFormation recuperó la misma pila `SiaUnsch-demo-Web` hasta `UPDATE_COMPLETE`, conservando el bucket y la
+distribución. Confirmó la creación del publicador, la versión 1 de su capa y el recurso personalizado que sincroniza
+Angular con S3. El grupo del publicador conserva los logs durante siete días.
+
+| Comprobación en AWS | Resultado |
+| ------------------- | --------- |
+| S3 de Angular | `index.html` disponible. 132 objetos publicados, incluidos 68 archivos JavaScript y 1 CSS. Acceso público bloqueado y lectura sin firma `403`. |
+| [Portal](https://d1rbkzu153dwg3.cloudfront.net/) en Edge privado | Raíz y rutas `/programas`, `/cronograma` e `/inscripcion` con `200`. El navegador cargó 15 archivos compilados al recorrer esas vistas. HTTP redirige a HTTPS. |
+| [Inicio de sesión](https://d1rbkzu153dwg3.cloudfront.net/ingresar) | `200` y redirección a `/mi-cuenta` con la cuenta sintética de postulante. |
+| Inscripción desde Angular | `201` al completar y enviar el formulario con una identidad y una foto sintéticas. |
+| Documentos desde Angular | Consulta `200`, formulario prefirmado `200`, carga a S3 `204` y confirmación `200`. El PDF ficticio quedó visible en la lista de documentos. |
+| [Swagger](https://d1rbkzu153dwg3.cloudfront.net/api/docs/) y [OpenAPI](https://d1rbkzu153dwg3.cloudfront.net/api/openapi.json) | `200`. Contrato OpenAPI 3.1.0 con 194 rutas. |
+
+RDS `admision-unsch-db` continúa disponible. Se verificaron el bucket de documentos y su regla local de CORS,
+las colas `sia-unsch-events` y `sia-unsch-events-dlq`, y la pila Api en `UPDATE_COMPLETE`. Todas las escrituras
+de las pruebas se hicieron en la base y el prefijo de la demo con datos sintéticos.
+
+Se desasociaron las políticas de validación y operación temporales del rol de despliegue al cerrar las pruebas.
+Para una futura actualización que cambie la configuración de Lambda, habilitar temporalmente la restauración
+de sus variables según el alcance de `SIAUNSCHDemoApiValidationTemporary` y comprobar la API antes de retirarlo.
+
+AWS Budgets devolvió `NotFoundException` para `SIA-UNSCH-Demo-5USD` y la cuenta no tenía presupuestos al momento
+de consultar. Falta definir el correo destinatario para las alertas de US$4 y US$5. La [estimación de la sesión](../DEMO.md#costo-incremental-estimado)
+sigue por debajo de US$0,50 para una hora y hasta 1.000 solicitudes, excluyendo RDS.
 
 ### Retiro de la demo
 

@@ -1,24 +1,24 @@
 # Demostración de SIA-UNSCH en AWS
 
-La [revisión previa con documentos](demo/PREFLIGHT.md) contiene el SQL que requiere aprobación, los permisos
-faltantes y la política de acceso al prefijo de archivos sintéticos.
+El [portal de demostración](https://d1rbkzu153dwg3.cloudfront.net/) está publicado. El
+[registro de despliegue](demo/AWS-DEPLOYMENT.md) documenta las pruebas en AWS, el inventario y el retiro. La
+[revisión previa](demo/PREFLIGHT.md) conserva el SQL de la base lógica y la política del prefijo de archivos.
 
 Cuenta del proyecto, región `us-east-2`. Escenario de una hora, de uno a cinco usuarios y hasta 1.000 solicitudes
 a la API. El portal usa el dominio HTTPS asignado por CloudFront.
 
-## Estado y recursos que requieren autorización
+## Estado de la demostración
 
-`CDKToolkit` está en `CREATE_COMPLETE`, versión 34. Las pilas `SiaUnsch-demo-Api` y `SiaUnsch-demo-Web` aún no
-existen. El rol de despliegue puede leer las pilas y sus artefactos. La consulta de presupuestos requiere un operador
-de facturación con acceso a `budgets:ViewBudget`. Las plantillas y paquetes actualizados se publican tras autorizar
-el despliegue.
+`CDKToolkit` está en `CREATE_COMPLETE`, versión 34. Las pilas `SiaUnsch-demo-Api` y `SiaUnsch-demo-Web` están
+en `UPDATE_COMPLETE`. El [registro de despliegue](demo/AWS-DEPLOYMENT.md) indica cómo abrir las credenciales
+sintéticas en Windows. AWS Budgets confirmó que el presupuesto de la demo sigue pendiente.
 
-| Componente        | Recursos previstos                                                                                                                                                                                                                                                   |
+| Componente        | Recursos de la demo                                                                                                                                                                                                                                                  |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Api               | Una Lambda ARM64 bajo demanda, HTTP API con stage `$default`, integración y ruta, rol de ejecución y grupo de logs.                                                                                                                                                  |
 | Web               | Un bucket S3 privado para Angular, distribución CloudFront, OAC, función de rutas SPA, políticas de caché y cabeceras, publicador de artefactos con su rol y grupo de logs.                                                                                          |
-| Red de documentos | Si se demuestra carga de archivos, un S3 Gateway Endpoint. La tabla principal es compartida por las tres subredes actuales. Para aislar la política del endpoint, usar dos subredes privadas nuevas y una tabla de rutas exclusiva, tras confirmar CIDR disponibles. |
-| Facturación       | Un presupuesto mensual de US$5, con alertas por correo y sin acciones automáticas.                                                                                                                                                                                   |
+| Red de documentos | S3 Gateway Endpoint gratuito, dos subredes privadas y una tabla de rutas exclusiva. La tabla principal conserva sus rutas.                                                                                                                                     |
+| Facturación       | Pendiente el presupuesto mensual de US$5 con alertas por correo.                                                                                                                                                                                                     |
 
 Lambda usa el RDS y el grupo de seguridad existentes. El grupo ya permite tráfico desde el propio grupo y así se
 puede validar TCP 5432 con TLS sin cambiar el acceso de PostgreSQL. Para el recorrido sin documentos basta la red
