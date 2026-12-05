@@ -5,6 +5,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import EmbeddedPostgres from 'embedded-postgres';
@@ -15,6 +16,7 @@ const artifacts = path.join(root, '.e2e-artifacts');
 const adminFile = path.join(artifacts, 'admin-e2e.txt');
 const managedDatabaseUrl = process.env.E2E_DATABASE_URL?.trim();
 const databaseUrl = managedDatabaseUrl || 'postgresql://sia_e2e:sia_e2e_only@127.0.0.1:5435/sia_e2e';
+const postgresTempRoot = path.resolve(tmpdir());
 const apiUrl = 'http://127.0.0.1:3100';
 const webUrl = 'http://127.0.0.1:4300';
 const bin = (name) => path.join(root, 'node_modules', '.bin', `${name}${process.platform === 'win32' ? '.cmd' : ''}`);
@@ -136,25 +138,28 @@ function writeReport(status, output, error) {
 let e2eOutput = '';
 let failure;
 let postgres;
+let postgresStarted = false;
+let postgresDataDirectory;
 try {
   if (managedDatabaseUrl) {
     console.log('Preparando PostgreSQL E2E efímero administrado por CI…');
   } else {
     console.log('Preparando PostgreSQL E2E embebido…');
     const local = new URL(databaseUrl);
+    postgresDataDirectory = mkdtempSync(path.join(postgresTempRoot, 'sia-e2e-'));
     postgres = new EmbeddedPostgres({
-      databaseDir: mkdtempSync(path.join(tmpdir(), 'sia-e2e-')),
+      databaseDir: postgresDataDirectory,
       port: Number(local.port),
       user: local.username,
       password: local.password,
       authMethod: 'scram-sha-256',
-      persistent: false,
       initdbFlags: ['--encoding=UTF8', '--locale=C'],
       onLog: () => {},
       onError: () => {},
     });
     await postgres.initialise();
     await postgres.start();
+    postgresStarted = true;
     await postgres.createDatabase(local.pathname.slice(1));
   }
   run(bin('prisma'), ['migrate', 'deploy'], { cwd: backend });
@@ -186,7 +191,14 @@ try {
   process.exitCode = 1;
 } finally {
   for (const { child } of children.reverse()) await stopTree(child);
-  if (postgres) await postgres.stop();
+  if (postgresStarted) await postgres.stop();
+  if (
+    postgresDataDirectory &&
+    path.dirname(postgresDataDirectory) === postgresTempRoot &&
+    path.basename(postgresDataDirectory).startsWith('sia-e2e-')
+  ) {
+    await rm(postgresDataDirectory, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
+  }
   console.log(`Reporte: ${path.relative(root, path.join(artifacts, 'resultado-e2e.md'))}`);
 }
 
