@@ -67,7 +67,7 @@
           "kms:ViaService": "ssm.us-east-2.amazonaws.com",
           "kms:CallerAccount": "601068118284"
         },
-        "ArnLike": {
+        "StringLike": {
           "kms:EncryptionContext:PARAMETER_ARN": "arn:aws:ssm:us-east-2:601068118284:parameter/sia-unsch/demo/*"
         }
       }
@@ -112,7 +112,7 @@
           "kms:ViaService": "s3.us-east-2.amazonaws.com",
           "kms:CallerAccount": "601068118284"
         },
-        "ArnLike": {
+        "StringLike": {
           "kms:EncryptionContext:aws:s3:arn": [
             "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2",
             "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2/*"

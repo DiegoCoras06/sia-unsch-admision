@@ -10,8 +10,28 @@
     {
       "Sid": "PublishWebCliLayer",
       "Effect": "Allow",
-      "Action": ["lambda:PublishLayerVersion", "lambda:GetLayerVersion"],
-      "Resource": "arn:aws:lambda:us-east-2:601068118284:layer:SiaUnsch-demo-Web-*"
+      "Action": "lambda:PublishLayerVersion",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:layer:DeployAngularAwsCliLayer3A4B9A18"
+    },
+    {
+      "Sid": "ReadAndRetireOnlyVersionsOfTheWebCliLayer",
+      "Effect": "Allow",
+      "Action": ["lambda:GetLayerVersion", "lambda:DeleteLayerVersion"],
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:layer:DeployAngularAwsCliLayer3A4B9A18:*"
+    },
+    {
+      "Sid": "ManageOnlyTheAngularPublisherLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:TagResource",
+        "logs:ListTagsForResource",
+        "logs:GetDataProtectionPolicy",
+        "logs:DescribeIndexPolicies",
+        "logs:DeleteLogGroup"
+      ],
+      "Resource": "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Web-PortalDeployLogsB9DECDF3-*"
     },
     {
       "Sid": "CreatePortalBucket",
@@ -52,8 +72,7 @@
         "cloudfront:CreateCachePolicy",
         "cloudfront:CreateResponseHeadersPolicy",
         "cloudfront:CreateOriginAccessControl",
-        "cloudfront:CreateDistribution",
-        "cloudfront:CreateDistributionWithTags"
+        "cloudfront:CreateDistribution"
       ],
       "Resource": "*"
     },

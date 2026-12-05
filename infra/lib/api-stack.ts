@@ -43,7 +43,10 @@ export class ApiStack extends Stack {
 
     const api = new HttpApi(this, 'HttpApi', { createDefaultStage: true });
     if (props.environmentName === 'demo') {
-      (api.defaultStage!.node.defaultChild as CfnStage).defaultRouteSettings = {
+      const defaultStage = api.defaultStage!.node.defaultChild as CfnStage;
+      // CloudFormation skipped the failed stage during recovery. Keep the replacement's logical ID stable.
+      defaultStage.overrideLogicalId('DemoDefaultStage');
+      defaultStage.defaultRouteSettings = {
         throttlingRateLimit: 10,
         throttlingBurstLimit: 20,
       };

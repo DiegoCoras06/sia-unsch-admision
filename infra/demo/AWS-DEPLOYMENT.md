@@ -100,3 +100,73 @@ Mantener el acceso PostgreSQL temporal hasta validar Lambda. Retirar solo `179.1
 la administración de base de datos y comprobar la conexión desde Lambda. Tras las comprobaciones retirar la política
 de validación y el permiso del rol residual. Antes de retirar permisos de creación de API o etiquetado de etapas,
 dejar documentados los permisos acotados que necesitaría CloudFormation para mantener o reemplazar esos recursos.
+
+## Publicación de la API y prueba de documentos
+
+CloudFormation recuperó la pila `SiaUnsch-demo-Api` sin recrearla. Al confirmar que la etapa omitida no existía
+físicamente, el CDK creó `$default` como `DemoDefaultStage`. La Lambda, la API HTTP `6cuitvvsg4`, la integración
+`my0no9b` y la ruta `umx0h90` conservaron sus identificadores. La etapa aplica 10 solicitudes/s y ráfagas de 20.
+
+- API HTTPS en `https://6cuitvvsg4.execute-api.us-east-2.amazonaws.com`. Salud, autenticación sintética, perfil,
+  Swagger y OpenAPI respondieron `200`. El perfil sin sesión respondió `401` y el perfil de personal con un token
+  de postulante respondió `403`. OpenAPI expone 194 rutas.
+- La Lambda pasó a `subnet-0773ce633f39ebb36` y `subnet-05803ed9f834f2801`, asociadas a `rtb-022859bdde5effbb1`.
+  El endpoint gratuito de S3 `vpce-091ed8a6eec2f1aeb` quedó `available`. Tras el cambio de subredes, se restauró
+  por Lambda la configuración cifrada de `sia_unsch_demo` y se verificó otra vez la conexión TLS por HTTPS.
+- Se agregó el origen exacto `https://d1rbkzu153dwg3.cloudfront.net` al CORS del bucket de documentos con ID
+  `sia-unsch-demo-cloudfront`. Se comprobó que la regla original de `http://127.0.0.1:4200` es idéntica.
+- La prueba de documentos creó una inscripción sintética (`201`), obtuvo el formulario prefirmado, comprobó
+  `OPTIONS 200` para CloudFront y `403` para un origen ajeno. El PDF ficticio se subió a `sia-unsch-demo/` (`204`).
+  La confirmación y la consulta de la inscripción respondieron `200`. El PDF apareció en la lista y S3 rechazó
+  su acceso sin firma (`403`).
+- Se retiró la regla `sgr-0d9cbe98cdc29d9d2` de PostgreSQL para `179.1.157.61/32` y se verificó que las otras
+  tres reglas no cambiaron. La prueba de salud posterior confirmó acceso a RDS desde Lambda.
+
+## Estado de Web y permisos pendientes
+
+`SiaUnsch-demo-Web` preservó los recursos creados y quedó en `CREATE_FAILED`. La distribución `E10XWN59MTRIH0`
+está `Deployed` con el certificado predeterminado de CloudFront. Su bucket Angular
+`siaunsch-demo-web-webbucket12880f5b-qafzwzkyr9gs` bloquea las cuatro variantes de acceso público. Ya están
+aprovisionados OAC, políticas de CloudFront, la función de rutas del portal y el rol del publicador.
+
+En un contexto de incógnito de Edge, CloudFront sirvió la API y Swagger con `200`. La raíz del portal devolvió
+`403` porque el publicador quedó pendiente. IAM rechazó `lambda:PublishLayerVersion` para la capa
+`DeployAngularAwsCliLayer3A4B9A18` y `logs:CreateLogGroup` para el grupo del publicador. La política Web activa
+`v1` usa un prefijo que no coincide con el nombre de la capa. Core `v1` admite logs de Api y el límite de
+ejecución activo `v2` solo admite grupos con el prefijo `/aws/lambda/SiaUnsch-demo-`.
+
+Actualizar las versiones predeterminadas de [SIAUNSCHCloudFormationWeb](../iam/SIAUNSCHCloudFormationWeb.json)
+y [SIAUNSCHRuntimeBoundary](../iam/SIAUNSCHRuntimeBoundary.json). La primera acota la gestión a la capa del
+publicador y su grupo de logs. La segunda permite escribir en los grupos explícitos de la demo. Tras actualizar
+las políticas, reintentar la misma pila Web preservando el bucket y la distribución. Después de publicar Angular,
+probar la página raíz, una ruta profunda y la sesión sintética en incógnito.
+
+IAM Access Analyzer marcó `apigateway:TagResource` como `INVALID_ACTION`. El esquema regional
+`AWS::ApiGatewayV2::Stage` lo exige y la etapa se creó con ese permiso, por lo que se conserva. También marcó
+`cloudfront:CreateDistributionWithTags` como `INVALID_ACTION`. El JSON actualizado lo retira y conserva
+`cloudfront:CreateDistribution` y `cloudfront:TagResource` con sus alcances existentes. En el límite de
+ejecución, los dos filtros del contexto de cifrado de KMS usan `StringLike`, que coincide con el tipo de esas
+claves de condición y conserva sus patrones anteriores.
+
+Se desasociaron `SIAUNSCHBootstrapTemporary` y `SIAUNSCHDemoNetworkTemporary` de `SIAUNSCHDeploymentRole` una
+vez completadas esas operaciones. Se mantienen las políticas de validación y operación mientras queda la revisión
+de Web. El responsable de IAM puede retirar `SIAUNSCHDemoApiRecoveryTemporary` de CloudFormation tras la entrega
+si no se necesita reemplazar la API HTTP. La política de etapa y las políticas Core, Web y de límite de ejecución
+siguen siendo parte del mantenimiento de la demo.
+
+La cuenta sintética de postulante se puede consultar al ejecutar `infra/demo/Show-DemoAccess.ps1` en la sesión de
+Windows utilizada para el despliegue. El archivo de acceso está cifrado con DPAPI, excluido de Git y separado del
+almacén de secretos de Lambda. La ventana no muestra credenciales AWS, de PostgreSQL ni de personal.
+
+### Retiro de la demo
+
+1. Antes de retirar recursos, revisar el inventario físico actual y autorizar los permisos de borrado únicamente
+   sobre esos recursos. Eliminar `SiaUnsch-demo-Web` antes de Api. Esperar que CloudFront se deshabilite y completar
+   el vaciado del bucket Angular dedicado si el recurso de despliegue no pudo ejecutarse.
+2. Eliminar `SiaUnsch-demo-Api` y esperar que se retiren sus interfaces de red. Verificar que el grupo de logs
+   propio de Api y el del publicador de Web, si existe, estén expirados o retirarlos por sus nombres exactos.
+3. Retirar `vpce-091ed8a6eec2f1aeb`, desasociar las subredes de la tabla `rtb-022859bdde5effbb1` y eliminar esas
+   subredes y esa tabla. Conservar la VPC, las rutas originales y `CDKToolkit`.
+4. Quitar del bucket de documentos solo la regla CORS `sia-unsch-demo-cloudfront` y los objetos sintéticos de
+   `sia-unsch-demo/`. Conservar el bucket y su regla local. Mantener RDS y la base de demo para futuras sesiones.
+   El retiro de `sia_unsch_demo` y `sia_demo_lambda` es una operación de base de datos separada.
