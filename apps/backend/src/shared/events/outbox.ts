@@ -100,6 +100,7 @@ export class Outbox {
     private readonly clock: Clock,
     private readonly logger: Logger,
     private readonly queue: EventQueue | null = null,
+    private readonly dispatchOnKick = true,
   ) {}
 
   get usesQueue(): boolean {
@@ -255,6 +256,7 @@ export class Outbox {
 
   /** Despacho inmediato tras responder, sin bloquear la solicitud. */
   kick(): void {
+    if (!this.dispatchOnKick) return;
     setImmediate(() => {
       this.dispatch().catch((error: unknown) => this.logger.error({ err: error }, 'error al despachar la outbox'));
     });

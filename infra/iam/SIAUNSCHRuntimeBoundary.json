@@ -8,7 +8,8 @@
       "Resource": [
         "arn:aws:logs:us-east-2:601068118284:log-group:/aws/lambda/SiaUnsch-demo-*",
         "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Api-*",
-        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Web-*"
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Web-*",
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Worker-*"
       ]
     },
     {
@@ -83,7 +84,10 @@
         "sqs:DeleteMessage",
         "sqs:ChangeMessageVisibility"
       ],
-      "Resource": "arn:aws:sqs:us-east-2:601068118284:sia-unsch-events"
+      "Resource": [
+        "arn:aws:sqs:us-east-2:601068118284:sia-unsch-events",
+        "arn:aws:sqs:us-east-2:601068118284:sia-unsch-demo-events"
+      ]
     },
     {
       "Sid": "UsePrivateDocuments",

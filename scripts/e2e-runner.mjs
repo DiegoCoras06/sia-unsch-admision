@@ -4,8 +4,10 @@
  * Nunca utiliza DATABASE_URL del entorno ni la base RDS.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import EmbeddedPostgres from 'embedded-postgres';
 
 const root = path.resolve(import.meta.dirname, '..');
 const backend = path.join(root, 'apps', 'backend');
@@ -30,7 +32,6 @@ const serviceEnv = {
   FRONTEND_ORIGIN: webUrl,
   DATABASE_URL: databaseUrl,
   DB_MAX_CONNECTIONS: '10',
-  PGDATA_DIR: '.pgdata-e2e',
   ADMIN_INITIAL_FILE: adminFile,
   ADMIN_FILE: adminFile,
   JWT_SECRET: 'e2e-only-jwt-secret-0123456789-0123456789',
@@ -40,6 +41,12 @@ const serviceEnv = {
   EMAIL_PROVIDER: 'file',
   PAYMENTS_PROVIDER: 'mock',
   FILE_STORAGE: 'local',
+  DB_SSL_CA: '',
+  SQS_QUEUE_URL: '',
+  SQS_ENDPOINT_URL: '',
+  OUTBOX_DISPATCH_MODE: 'inline',
+  OPENROUTER_API_KEY: '',
+  OTEL_EXPORTER_OTLP_ENDPOINT: '',
   APP_FIXED_NOW: '2026-10-25T10:00:00-05:00',
   LOG_LEVEL: 'warn',
 };
@@ -128,17 +135,30 @@ function writeReport(status, output, error) {
 
 let e2eOutput = '';
 let failure;
+let postgres;
 try {
   if (managedDatabaseUrl) {
     console.log('Preparando PostgreSQL E2E efímero administrado por CI…');
-    run(bin('prisma'), ['migrate', 'deploy'], { cwd: backend });
-    run(bin('tsx'), ['prisma/seed/index.ts'], { cwd: backend });
   } else {
     console.log('Preparando PostgreSQL E2E embebido…');
-    run(bin('tsx'), ['scripts/db.ts', 'reset'], { cwd: backend });
-    start('PostgreSQL', bin('tsx'), ['scripts/db.ts', 'start'], backend);
-    await waitFor(`${apiUrl}/api/v1/health/live`, 'API', 2_000).catch(() => {});
+    const local = new URL(databaseUrl);
+    postgres = new EmbeddedPostgres({
+      databaseDir: mkdtempSync(path.join(tmpdir(), 'sia-e2e-')),
+      port: Number(local.port),
+      user: local.username,
+      password: local.password,
+      authMethod: 'scram-sha-256',
+      persistent: false,
+      initdbFlags: ['--encoding=UTF8', '--locale=C'],
+      onLog: () => {},
+      onError: () => {},
+    });
+    await postgres.initialise();
+    await postgres.start();
+    await postgres.createDatabase(local.pathname.slice(1));
   }
+  run(bin('prisma'), ['migrate', 'deploy'], { cwd: backend });
+  run(bin('tsx'), ['prisma/seed/index.ts'], { cwd: backend });
 
   start('API', bin('tsx'), ['src/server.ts'], backend);
   await waitFor(`${apiUrl}/api/v1/health/ready`, 'API');
@@ -166,6 +186,7 @@ try {
   process.exitCode = 1;
 } finally {
   for (const { child } of children.reverse()) await stopTree(child);
+  if (postgres) await postgres.stop();
   console.log(`Reporte: ${path.relative(root, path.join(artifacts, 'resultado-e2e.md'))}`);
 }
 

@@ -1,10 +1,12 @@
 import path from 'node:path';
-import { CfnOutput, Duration, Stack, Tags, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, CfnParameter, Duration, Fn, Stack, Tags, type StackProps } from 'aws-cdk-lib';
+import { CfnSecurityGroup, CfnVPCEndpoint } from 'aws-cdk-lib/aws-ec2';
 import { Rule, RuleTargetInput, Schedule } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
 import { Architecture, Code, Function, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
-import { Queue } from 'aws-cdk-lib/aws-sqs';
+import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
+import { Queue, QueueEncryption, RedrivePermission } from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
 import { connectLambda, lambdaEnvironment, type LambdaRuntimeConfig } from './lambda-runtime.js';
 
@@ -14,9 +16,11 @@ export interface WorkerStackProps extends StackProps, LambdaRuntimeConfig {
   readonly queueName: string;
   readonly deadLetterQueueName: string;
   readonly enableProcessing?: boolean;
+  readonly enableDemoMaintenance?: boolean;
+  readonly createIsolatedDemoQueues?: boolean;
 }
 
-/** Worker SQS. Importa las colas existentes: esta pila nunca crea ni modifica una cola. */
+/** Worker SQS. Puede crear colas exclusivas de la demo sin modificar las colas importadas. */
 export class WorkerStack extends Stack {
   readonly worker: Function;
 
@@ -27,11 +31,38 @@ export class WorkerStack extends Stack {
     Tags.of(this).add('Environment', props.environmentName);
     Tags.of(this).add('ManagedBy', 'aws-cdk');
 
-    const queueArn = this.formatArn({ service: 'sqs', resource: props.queueName });
-    const dlqArn = this.formatArn({ service: 'sqs', resource: props.deadLetterQueueName });
-    const queue = Queue.fromQueueArn(this, 'ExistingEventsQueue', queueArn);
-    const deadLetterQueue = Queue.fromQueueArn(this, 'ExistingEventsDlq', dlqArn);
+    const isolated = props.createIsolatedDemoQueues ?? false;
+    if (isolated && props.environmentName !== 'demo') throw new Error('Las colas aisladas son exclusivas de la demo.');
+    if (props.environmentName === 'demo' && props.enableProcessing && !isolated)
+      throw new Error('La demo requiere colas exclusivas antes de activar el procesamiento.');
+    if (props.enableDemoMaintenance && (!isolated || !props.enableProcessing))
+      throw new Error('Las tareas de mantenimiento requieren el procesador activo en la demo aislada.');
+
+    const queueName = isolated ? 'sia-unsch-demo-events' : props.queueName;
+    const dlqName = isolated ? 'sia-unsch-demo-events-dlq' : props.deadLetterQueueName;
+    const queueArn = this.formatArn({ service: 'sqs', resource: queueName });
+    const dlqArn = this.formatArn({ service: 'sqs', resource: dlqName });
+    const queueReference = Queue.fromQueueArn(this, 'EventsQueueReference', queueArn);
+    const deadLetterQueue = isolated
+      ? new Queue(this, 'DemoEventsDlq', {
+          queueName: dlqName,
+          encryption: QueueEncryption.SQS_MANAGED,
+          retentionPeriod: Duration.days(14),
+          redriveAllowPolicy: { redrivePermission: RedrivePermission.BY_QUEUE, sourceQueues: [queueReference] },
+        })
+      : Queue.fromQueueArn(this, 'ExistingEventsDlq', dlqArn);
+    const queue = isolated
+      ? new Queue(this, 'DemoEvents', {
+          queueName,
+          encryption: QueueEncryption.SQS_MANAGED,
+          visibilityTimeout: Duration.seconds(180),
+          deadLetterQueue: { queue: deadLetterQueue, maxReceiveCount: 5 },
+        })
+      : queueReference;
     const environment = lambdaEnvironment(this, props.environmentName, props);
+    const demoOrigin = isolated
+      ? new CfnParameter(this, 'WorkerFrontendOrigin', { type: 'String', allowedPattern: 'https://[A-Za-z0-9.-]+' })
+      : undefined;
 
     this.worker = new Function(this, 'EventsWorker', {
       runtime: Runtime.NODEJS_22_X,
@@ -42,15 +73,54 @@ export class WorkerStack extends Stack {
       timeout: Duration.seconds(30),
       memorySize: 1024,
       reservedConcurrentExecutions: 2,
+      ...(isolated && { logGroup: new LogGroup(this, 'DemoWorkerLogs', { retention: RetentionDays.ONE_WEEK }) }),
       environment: {
         ...environment,
         SQS_QUEUE_URL: queue.queueUrl,
         SQS_REGION: this.region,
-        FRONTEND_ORIGIN: 'https://placeholder.invalid',
+        FRONTEND_ORIGIN: demoOrigin?.valueAsString ?? 'https://placeholder.invalid',
       },
     });
     connectLambda(this, this.worker, props, environment.S3_BUCKET);
     queue.grantSendMessages(this.worker);
+
+    if (isolated) {
+      const vpc = new CfnParameter(this, 'DemoVpcId', { type: 'AWS::EC2::VPC::Id' });
+      const endpointSubnet = new CfnParameter(this, 'SqsEndpointSubnetId', { type: 'AWS::EC2::Subnet::Id' });
+      const workerGroup = new CfnParameter(this, 'SqsClientSecurityGroupId', { type: 'AWS::EC2::SecurityGroup::Id' });
+      const endpointGroup = new CfnSecurityGroup(this, 'SqsEndpointSecurityGroup', {
+        vpcId: vpc.valueAsString,
+        groupDescription: 'HTTPS de Lambda hacia el endpoint SQS de la demo',
+        securityGroupIngress: [
+          { ipProtocol: 'tcp', fromPort: 443, toPort: 443, sourceSecurityGroupId: workerGroup.valueAsString },
+        ],
+      });
+      Tags.of(endpointGroup).add('SIAUNSCHService', 'demo-sqs');
+      const endpoint = new CfnVPCEndpoint(this, 'DemoSqsEndpoint', {
+        vpcId: vpc.valueAsString,
+        serviceName: `com.amazonaws.${this.region}.sqs`,
+        vpcEndpointType: 'Interface',
+        privateDnsEnabled: false,
+        subnetIds: [endpointSubnet.valueAsString],
+        securityGroupIds: [endpointGroup.attrGroupId],
+        policyDocument: {
+          Version: '2012-10-17',
+          Statement: [
+            {
+              Effect: 'Allow',
+              Principal: '*',
+              Action: 'sqs:SendMessage',
+              Resource: queue.queueArn,
+              Condition: { ArnEquals: { 'aws:PrincipalArn': this.worker.role!.roleArn } },
+            },
+          ],
+        },
+      });
+      Tags.of(endpoint).add('SIAUNSCHService', 'demo-sqs');
+      const endpointName = Fn.select(1, Fn.split(':', Fn.select(0, endpoint.attrDnsEntries)));
+      this.worker.addEnvironment('SQS_ENDPOINT_URL', Fn.join('', ['https://', endpointName]));
+      new CfnOutput(this, 'DemoSqsEndpointId', { value: endpoint.ref });
+    }
 
     this.worker.addEventSource(
       new SqsEventSource(queue, {
@@ -61,13 +131,20 @@ export class WorkerStack extends Stack {
       }),
     );
 
-    for (const [id, task] of [
-      ['PublishOutbox', 'outbox.dispatch'],
-      ['NotifyAndPublishResults', 'notifications.tick'],
-    ] as const) {
+    const schedules = [
+      { id: 'PublishOutbox', task: 'outbox.dispatch', period: Duration.minutes(1), enabled: props.enableProcessing },
+      { id: 'NotifyAndPublishResults', task: 'notifications.tick', period: Duration.minutes(1), enabled: props.enableProcessing },
+      ...(isolated
+        ? [
+            { id: 'PurgeRateLimits', task: 'rate-limit.purge', period: Duration.days(1), enabled: props.enableDemoMaintenance },
+            { id: 'ApplyRetention', task: 'retention.apply', period: Duration.days(1), enabled: props.enableDemoMaintenance },
+          ]
+        : []),
+    ];
+    for (const { id, task, period, enabled } of schedules) {
       new Rule(this, id, {
-        enabled: props.enableProcessing ?? false,
-        schedule: Schedule.rate(Duration.minutes(1)),
+        enabled: enabled ?? false,
+        schedule: Schedule.rate(period),
         targets: [new LambdaFunction(this.worker, { event: RuleTargetInput.fromObject({ task }) })],
       });
     }

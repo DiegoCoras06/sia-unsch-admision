@@ -11,6 +11,7 @@ export interface ApiStackProps extends StackProps, LambdaRuntimeConfig {
   readonly environmentName: string;
   readonly apiAssetPath: string;
   readonly publicAccess?: boolean;
+  readonly demoWorkerEnabled?: boolean;
 }
 
 export class ApiStack extends Stack {
@@ -33,11 +34,15 @@ export class ApiStack extends Stack {
       handler: 'lambda-api.handler',
       memorySize: 1024,
       timeout: Duration.seconds(28),
-      reservedConcurrentExecutions: 5,
+      reservedConcurrentExecutions: props.demoWorkerEnabled ? 3 : 5,
       logGroup: new LogGroup(this, 'ApiLogs', {
         retention: props.environmentName === 'demo' ? RetentionDays.ONE_WEEK : RetentionDays.TWO_WEEKS,
       }),
-      environment: { ...environment, FRONTEND_ORIGIN: frontendOrigin.valueAsString },
+      environment: {
+        ...environment,
+        FRONTEND_ORIGIN: frontendOrigin.valueAsString,
+        ...(props.demoWorkerEnabled && { OUTBOX_DISPATCH_MODE: 'worker' }),
+      },
     });
     connectLambda(this, apiFunction, props, environment.S3_BUCKET);
 

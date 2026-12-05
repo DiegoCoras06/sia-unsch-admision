@@ -1,0 +1,148 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "MaintainOnlyTheIsolatedQueues",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:CreateQueue",
+        "sqs:GetQueueUrl",
+        "sqs:GetQueueAttributes",
+        "sqs:SetQueueAttributes",
+        "sqs:ListQueueTags",
+        "sqs:TagQueue",
+        "sqs:UntagQueue",
+        "sqs:DeleteQueue"
+      ],
+      "Resource": [
+        "arn:aws:sqs:us-east-2:601068118284:sia-unsch-demo-events",
+        "arn:aws:sqs:us-east-2:601068118284:sia-unsch-demo-events-dlq"
+      ]
+    },
+    {
+      "Sid": "ReadVpcEndpointConfigurationInOhio",
+      "Effect": "Allow",
+      "Action": ["ec2:DescribeVpcEndpoints", "ec2:DescribeVpcEndpointServices", "ec2:DescribeSecurityGroupRules"],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-2" } }
+    },
+    {
+      "Sid": "UseTheProjectVpc",
+      "Effect": "Allow",
+      "Action": ["ec2:CreateSecurityGroup", "ec2:CreateVpcEndpoint"],
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:vpc/vpc-044161094936baa29"
+    },
+    {
+      "Sid": "UseOnlyTheDedicatedEndpointSubnet",
+      "Effect": "Allow",
+      "Action": "ec2:CreateVpcEndpoint",
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:subnet/subnet-0773ce633f39ebb36"
+    },
+    {
+      "Sid": "CreateOnlyTaggedEndpointSecurityGroups",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:security-group/*",
+      "Condition": { "StringEquals": { "aws:RequestTag/SIAUNSCHService": "demo-sqs" } }
+    },
+    {
+      "Sid": "ConfigureOnlyTaggedEndpointSecurityGroups",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupEgress",
+        "ec2:CreateVpcEndpoint",
+        "ec2:DeleteSecurityGroup"
+      ],
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:security-group/*",
+      "Condition": { "StringEquals": { "ec2:ResourceTag/SIAUNSCHService": "demo-sqs" } }
+    },
+    {
+      "Sid": "CreateOnlyTheTaggedSqsEndpoint",
+      "Effect": "Allow",
+      "Action": "ec2:CreateVpcEndpoint",
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:vpc-endpoint/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:VpceServiceName": "com.amazonaws.us-east-2.sqs",
+          "aws:RequestTag/SIAUNSCHService": "demo-sqs"
+        }
+      }
+    },
+    {
+      "Sid": "TagNewDemoEndpointAndSecurityGroup",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": [
+        "arn:aws:ec2:us-east-2:601068118284:vpc-endpoint/*",
+        "arn:aws:ec2:us-east-2:601068118284:security-group/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "ec2:CreateAction": ["CreateSecurityGroup", "CreateVpcEndpoint"],
+          "aws:RequestTag/SIAUNSCHService": "demo-sqs"
+        }
+      }
+    },
+    {
+      "Sid": "RemoveOnlyTheTaggedDemoEndpoint",
+      "Effect": "Allow",
+      "Action": ["ec2:DeleteVpcEndpoints", "ec2:ModifyVpcEndpoint"],
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:vpc-endpoint/*",
+      "Condition": { "StringEquals": { "ec2:ResourceTag/SIAUNSCHService": "demo-sqs" } }
+    },
+    {
+      "Sid": "MaintainOnlyDemoWorkerSchedules",
+      "Effect": "Allow",
+      "Action": [
+        "events:PutRule",
+        "events:PutTargets",
+        "events:DescribeRule",
+        "events:ListTargetsByRule",
+        "events:TagResource",
+        "events:ListTagsForResource",
+        "events:RemoveTargets",
+        "events:DeleteRule"
+      ],
+      "Resource": [
+        "arn:aws:events:us-east-2:601068118284:rule/SiaUnsch-demo-Worker-PublishOutbox*",
+        "arn:aws:events:us-east-2:601068118284:rule/SiaUnsch-demo-Worker-NotifyAndPublishResults*",
+        "arn:aws:events:us-east-2:601068118284:rule/SiaUnsch-demo-Worker-PurgeRateLimits*",
+        "arn:aws:events:us-east-2:601068118284:rule/SiaUnsch-demo-Worker-ApplyRetention*"
+      ]
+    },
+    {
+      "Sid": "MaintainOnlyWorkerLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:TagResource",
+        "logs:ListTagsForResource",
+        "logs:GetDataProtectionPolicy",
+        "logs:DescribeIndexPolicies",
+        "logs:DeleteLogGroup"
+      ],
+      "Resource": "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Worker-*"
+    },
+    {
+      "Sid": "UpdateOnlyTheDemoFunctions",
+      "Effect": "Allow",
+      "Action": ["lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration"],
+      "Resource": [
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-ApiFunctionCE271BD4-4GpykyOTjAYr",
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Worker-*"
+      ]
+    },
+    {
+      "Sid": "ReconfigureOnlyTaggedWorkerSourceMappings",
+      "Effect": "Allow",
+      "Action": ["lambda:UpdateEventSourceMapping", "lambda:DeleteEventSourceMapping"],
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:event-source-mapping:*",
+      "Condition": {
+        "StringEquals": { "aws:ResourceTag/Project": "sia-unsch-admision", "aws:ResourceTag/Environment": "demo" }
+      }
+    }
+  ]
+}

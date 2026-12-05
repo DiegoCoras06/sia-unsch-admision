@@ -31,9 +31,15 @@ export class SqsEventQueue implements EventQueue {
     private readonly logger: Logger,
     client?: SQSClient,
     region?: string,
+    endpoint?: string,
   ) {
     const urlRegion = /sqs\.([a-z0-9-]+)\.amazonaws\.com/.exec(queueUrl)?.[1];
-    this.client = client ?? new SQSClient(region || urlRegion ? { region: region ?? urlRegion } : {});
+    this.client =
+      client ??
+      new SQSClient({
+        ...(region || urlRegion ? { region: region ?? urlRegion } : {}),
+        ...(endpoint ? { endpoint, useQueueUrlAsEndpoint: false } : {}),
+      });
   }
 
   async send(eventIds: string[]): Promise<QueueSendResult> {

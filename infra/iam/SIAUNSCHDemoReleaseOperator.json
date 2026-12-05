@@ -1,0 +1,29 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ConfigureAndTestOnlyDemoAppFunctions",
+      "Effect": "Allow",
+      "Action": ["lambda:GetFunctionConfiguration", "lambda:UpdateFunctionConfiguration", "lambda:InvokeFunction"],
+      "Resource": [
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-ApiFunctionCE271BD4-4GpykyOTjAYr",
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Worker-*"
+      ]
+    },
+    {
+      "Sid": "ExtendOnlyTheExistingDemoS3EndpointPolicy",
+      "Effect": "Allow",
+      "Action": "ec2:ModifyVpcEndpoint",
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:vpc-endpoint/vpce-091ed8a6eec2f1aeb"
+    },
+    {
+      "Sid": "ProbeOnlyDedicatedDemoQueues",
+      "Effect": "Allow",
+      "Action": ["sqs:GetQueueAttributes", "sqs:SendMessage", "sqs:ReceiveMessage", "sqs:DeleteMessage"],
+      "Resource": [
+        "arn:aws:sqs:us-east-2:601068118284:sia-unsch-demo-events",
+        "arn:aws:sqs:us-east-2:601068118284:sia-unsch-demo-events-dlq"
+      ]
+    }
+  ]
+}

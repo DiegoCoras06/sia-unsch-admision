@@ -116,10 +116,10 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
     overrides.eventQueue !== undefined
       ? overrides.eventQueue
       : env.SQS_QUEUE_URL
-        ? new SqsEventQueue(env.SQS_QUEUE_URL, logger, undefined, env.SQS_REGION)
+        ? new SqsEventQueue(env.SQS_QUEUE_URL, logger, undefined, env.SQS_REGION, env.SQS_ENDPOINT_URL)
         : null;
   logger.info({ queue: eventQueue ? 'sqs' : 'local' }, 'Cola de eventos');
-  const outbox = new Outbox(db, clock, logger, eventQueue);
+  const outbox = new Outbox(db, clock, logger, eventQueue, env.OUTBOX_DISPATCH_MODE === 'inline');
   const limiter = new RateLimiter(db, clock);
   const audit = new AuditLog(db);
 

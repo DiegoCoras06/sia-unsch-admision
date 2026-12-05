@@ -62,6 +62,8 @@ const schema = z
       .optional()
       .or(z.literal('').transform(() => undefined)),
     SQS_REGION: z.string().default('us-east-2'),
+    SQS_ENDPOINT_URL: z.url({ protocol: /^https$/ }).optional(),
+    OUTBOX_DISPATCH_MODE: z.enum(['inline', 'worker']).default('inline'),
     APP_FIXED_NOW: z.iso.datetime({ offset: true }).optional(),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),

@@ -14,7 +14,21 @@ async function getApplication(): Promise<Application> {
       const region = process.env['AWS_REGION'] ?? process.env['SQS_REGION'] ?? 'us-east-2';
       Object.assign(process.env, await loadAwsParameters(prefix, region));
     }
-    return createApplication(loadEnv());
+    const env = loadEnv();
+    if (env.APP_ENV === 'demo') {
+      const database = new URL(env.DATABASE_URL);
+      if (
+        database.pathname !== '/sia_unsch_demo' ||
+        decodeURIComponent(database.username) !== 'sia_demo_lambda' ||
+        !env.DB_SSL_CA
+      ) {
+        throw new Error('El Worker de la demo exige la base y el rol aislados con TLS verificado.');
+      }
+      if (!env.SQS_QUEUE_URL || new URL(env.SQS_QUEUE_URL).pathname.split('/').at(-1) !== 'sia-unsch-demo-events') {
+        throw new Error('El Worker de la demo exige la cola exclusiva de eventos.');
+      }
+    }
+    return createApplication(env);
   })();
   return applicationPromise;
 }

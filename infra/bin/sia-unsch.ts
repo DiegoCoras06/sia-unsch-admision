@@ -52,12 +52,15 @@ const runtime = {
     kmsKeyArn: app.node.tryGetContext('configKmsKeyArn') as string | undefined,
   }),
 };
+const createIsolatedDemoQueues = String(app.node.tryGetContext('createIsolatedDemoQueues')) === 'true';
+const enableWorkerProcessing = String(app.node.tryGetContext('enableWorkerProcessing')) === 'true';
 
 new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
   ...stackConfig,
   ...runtime,
   apiAssetPath,
   publicAccess: String(app.node.tryGetContext('enablePublicApi')) === 'true',
+  demoWorkerEnabled: createIsolatedDemoQueues && enableWorkerProcessing,
 });
 
 new WebStack(app, `SiaUnsch-${environmentName}-Web`, {
@@ -74,9 +77,11 @@ new WebStack(app, `SiaUnsch-${environmentName}-Web`, {
 new WorkerStack(app, `SiaUnsch-${environmentName}-Worker`, {
   ...stackConfig,
   ...runtime,
-  description: 'Lambda Worker de SIA-UNSCH para la cola SQS existente.',
+  description: 'Procesador Lambda de tareas y eventos de SIA-UNSCH.',
   workerAssetPath,
   queueName: String(app.node.tryGetContext('eventsQueueName') ?? 'sia-unsch-events'),
   deadLetterQueueName: String(app.node.tryGetContext('eventsDlqName') ?? 'sia-unsch-events-dlq'),
-  enableProcessing: String(app.node.tryGetContext('enableWorkerProcessing')) === 'true',
+  createIsolatedDemoQueues,
+  enableProcessing: enableWorkerProcessing,
+  enableDemoMaintenance: String(app.node.tryGetContext('enableDemoMaintenance')) === 'true',
 });

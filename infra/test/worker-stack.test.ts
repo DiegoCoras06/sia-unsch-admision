@@ -14,7 +14,7 @@ before(() => {
 });
 after(() => rmSync(artifact, { recursive: true, force: true }));
 
-const synth = (enableProcessing = false) =>
+const synth = (enableProcessing = false, createIsolatedDemoQueues = false, enableDemoMaintenance = false) =>
   Template.fromStack(
     new WorkerStack(new App(), 'WorkerTest', {
       env: { account: '123456789012', region: 'us-east-2' },
@@ -24,6 +24,8 @@ const synth = (enableProcessing = false) =>
       deadLetterQueueName: 'sia-unsch-events-dlq',
       configParameterPrefix: '/sia-unsch/demo',
       enableProcessing,
+      createIsolatedDemoQueues,
+      enableDemoMaintenance,
     }),
   );
 
@@ -65,15 +67,49 @@ describe('WorkerStack SQS', () => {
   it('solo activa SQS y las dos tareas programadas con la opción de procesamiento', () => {
     const initial = synth();
     initial.resourcePropertiesCountIs('AWS::Events::Rule', { State: 'DISABLED' }, 2);
-    const enabled = synth(true);
+    const enabled = synth(true, true);
     enabled.hasResourceProperties('AWS::Lambda::EventSourceMapping', { Enabled: true });
     enabled.resourcePropertiesCountIs(
       'AWS::Events::Rule',
       { State: 'ENABLED', ScheduleExpression: 'rate(1 minute)' },
       2,
     );
+    enabled.resourcePropertiesCountIs('AWS::Events::Rule', { State: 'DISABLED', ScheduleExpression: 'rate(1 day)' }, 2);
     for (const task of ['outbox.dispatch', 'notifications.tick']) {
       assert.match(JSON.stringify(enabled.findResources('AWS::Events::Rule')), new RegExp(task));
     }
+  });
+
+  it('rechaza habilitar la demo con las colas de otros entornos', () => {
+    assert.throws(() => synth(true), /requiere colas exclusivas/);
+  });
+
+  it('activa la retención y la purga solo por una opción separada en la demo aislada', () => {
+    assert.throws(() => synth(false, true, true), /requieren el procesador activo/);
+    synth(true, true, true).resourcePropertiesCountIs(
+      'AWS::Events::Rule',
+      { State: 'ENABLED', ScheduleExpression: 'rate(1 day)' },
+      2,
+    );
+  });
+
+  it('aísla SQS, restringe su DLQ y usa DNS privado explícito sin alterar el DNS de la VPC', () => {
+    const template = synth(false, true);
+    template.resourceCountIs('AWS::SQS::Queue', 2);
+    template.hasResourceProperties('AWS::SQS::Queue', {
+      QueueName: 'sia-unsch-demo-events',
+      SqsManagedSseEnabled: true,
+      VisibilityTimeout: 180,
+      RedrivePolicy: { maxReceiveCount: 5 },
+    });
+    template.hasResourceProperties('AWS::SQS::Queue', {
+      QueueName: 'sia-unsch-demo-events-dlq',
+      RedriveAllowPolicy: { redrivePermission: 'byQueue' },
+    });
+    template.hasResourceProperties('AWS::EC2::VPCEndpoint', { VpcEndpointType: 'Interface', PrivateDnsEnabled: false });
+    template.resourcePropertiesCountIs('AWS::Events::Rule', { State: 'DISABLED' }, 4);
+    template.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 7 });
+    assert.doesNotMatch(JSON.stringify(template.toJSON()), /sia-unsch-events(?:-dlq)?"/);
+    assert.match(JSON.stringify(template.toJSON()), /SQS_ENDPOINT_URL/);
   });
 });
