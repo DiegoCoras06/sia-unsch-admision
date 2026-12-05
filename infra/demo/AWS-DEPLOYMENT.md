@@ -1,5 +1,9 @@
 # Registro de despliegue en AWS
 
+La [auditoría del despliegue integral](../../calidad/AUDITORIA-DESPLIEGUE-AWS.md) documenta la ampliación
+del 5 de diciembre, la corrección del visor y la variante aislada propuesta para Worker. El registro siguiente
+conserva el historial de las pilas Api y Web desplegadas.
+
 ## PostgreSQL completado
 
 - Instancia existente `admision-unsch-db`, misma dirección y base lógica nueva `sia_unsch_demo`.
