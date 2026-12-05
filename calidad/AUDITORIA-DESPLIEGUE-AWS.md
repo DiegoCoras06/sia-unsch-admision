@@ -99,7 +99,7 @@ Escenario de 1–5 usuarios, 1.000 solicitudes en la presentación y 10.000 en l
 
 El incremento semanal estimado sin cuota gratuita es **US$2,38** frente al RDS existente. La estimación supone un PDF y recursos estáticos de tamaño moderado, sin pruebas masivas ni integraciones externas de pago. [Lambda](https://aws.amazon.com/lambda/pricing/) · [API Gateway](https://aws.amazon.com/api-gateway/pricing/) · [CloudFront](https://aws.amazon.com/cloudfront/pricing/) · [Amazon SQS](https://aws.amazon.com/sqs/pricing/) · [EventBridge](https://aws.amazon.com/eventbridge/pricing/) · [Amazon CloudWatch](https://aws.amazon.com/cloudwatch/pricing/) · [Amazon S3](https://aws.amazon.com/s3/pricing/).
 
-AWS Budgets verificó que no había un presupuesto activo de la demo. El presupuesto propuesto es US$10, con alertas de gasto real en US$5, US$8 y US$10. Se necesita el correo de destino antes de configurarlo. [AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html).
+La última consulta autorizada a AWS Budgets confirmó que no había un presupuesto activo de la demo. En esta revisión, `SIAUNSCHDeploymentRole` no tuvo `budgets:ViewBudget` para repetir la consulta. El presupuesto propuesto es US$10, con alertas de gasto real en US$5, US$8 y US$10. Se necesita el correo de destino antes de configurarlo. [AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html).
 
 ## Guion docente y cierre
 
