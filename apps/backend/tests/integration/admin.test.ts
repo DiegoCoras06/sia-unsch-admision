@@ -237,6 +237,18 @@ describe('Convocatoria (Historia 1)', () => {
       .expect(204);
   });
 
+  it.each([
+    ['2027-DEM', 2027, 'DEM'],
+    ['2027-II', 2028, 'II'],
+  ])('rechaza un código de convocatoria incoherente (%s) antes de escribir', async (code, year, period) => {
+    const response = await t.request
+      .post('/api/v1/admin/calls/2027-I/copy')
+      .set(as(admin))
+      .send({ code, name: 'Convocatoria de prueba', year, period, monthsOffset: 6 })
+      .expect(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('copiar 2027-I a 2027-II duplica etapas, tasas, vacantes y requisitos en borrador', async () => {
     const res = await t.request
       .post('/api/v1/admin/calls/2027-I/copy')

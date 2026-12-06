@@ -466,17 +466,15 @@ const fromLima = (local: string) => `${local}:00-05:00`;
               Copia etapas (desplazadas los meses que indiques), tasas con sus reglas, vacantes,
               requisitos y documentos. La nueva convocatoria queda en borrador.
             </p>
-            <form class="adm-form" (ngSubmit)="copy()">
+            <form class="adm-form" #copyForm="ngForm" (ngSubmit)="copy()">
               <div class="two">
                 <div class="field">
                   <label for="cp-code">Código</label
                   ><input
                     id="cp-code"
                     class="input"
-                    name="code"
-                    [(ngModel)]="cp.code"
-                    placeholder="2027-II"
-                    required
+                    [value]="cp.year ? cp.year + '-' + cp.period : ''"
+                    readonly
                   />
                 </div>
                 <div class="field">
@@ -491,11 +489,17 @@ const fromLima = (local: string) => `${local}:00-05:00`;
                     type="number"
                     name="year"
                     [(ngModel)]="cp.year"
+                    min="2026"
+                    max="2100"
+                    required
                   />
                 </div>
                 <div class="field">
                   <label for="cp-per">Periodo</label
-                  ><input id="cp-per" class="input" name="per" [(ngModel)]="cp.period" />
+                  ><select id="cp-per" class="input" name="period" [(ngModel)]="cp.period" required>
+                    <option value="I">I</option>
+                    <option value="II">II</option>
+                  </select>
                 </div>
                 <div class="field">
                   <label for="cp-off">Desplazar fechas (meses)</label
@@ -510,7 +514,7 @@ const fromLima = (local: string) => `${local}:00-05:00`;
                   />
                 </div>
               </div>
-              <button class="btn" type="submit">Crear copia en borrador</button>
+              <button class="btn" type="submit" [disabled]="copyForm.invalid">Crear copia en borrador</button>
             </form>
           </section>
         }
@@ -565,7 +569,6 @@ export class CallAdminPage implements OnInit {
   protected resolution = '';
   protected reason = '';
   protected cp = {
-    code: '2027-II',
     name: 'Concurso de Admisión 2027-II',
     year: 2027,
     period: 'II',
@@ -698,7 +701,7 @@ export class CallAdminPage implements OnInit {
     await this.act(async () => {
       const r = await this.session.postAuth<{ code: string }>(
         `/admin/calls/${this.code}/copy`,
-        this.cp,
+        { ...this.cp, code: `${this.cp.year}-${this.cp.period}` },
       );
       this.calls.set(await this.session.get('/admin/calls'));
       return `Convocatoria ${r.code} creada en borrador.`;

@@ -481,13 +481,18 @@ export function adminRoutes(d: AdminDeps): Router {
     g('convocatoria.gestionar'),
     handle(async (req, res) => {
       const b = parse(
-        z.object({
-          code: z.string().regex(/^\d{4}-[A-Z0-9]{1,3}$/, 'Formato AAAA-PERIODO, p. ej. 2027-II'),
-          name: z.string().trim().min(5).max(120),
-          year: z.coerce.number().int().min(2026).max(2100),
-          period: z.string().trim().min(1).max(3),
-          monthsOffset: z.coerce.number().int().min(0).max(24).default(6),
-        }),
+        z
+          .object({
+            code: z.string(),
+            name: z.string().trim().min(5).max(120),
+            year: z.coerce.number().int().min(2026).max(2100),
+            period: z.enum(['I', 'II']),
+            monthsOffset: z.coerce.number().int().min(0).max(24).default(6),
+          })
+          .refine(({ code, year, period }) => code === `${year}-${period}`, {
+            message: 'El código debe coincidir con el año y el periodo seleccionado.',
+            path: ['code'],
+          }),
         req.body,
       );
       res.status(201).json({ data: await d.calls.copy(callCode(req), b, actor(req), meta(req)) });
