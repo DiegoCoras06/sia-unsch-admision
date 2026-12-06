@@ -98,6 +98,7 @@ it('acepta cargar secretos en Lambda sin declararlos en la plantilla de la demo'
       environmentName: 'demo',
       apiAssetPath: artifact,
       configureEnvironmentInLambda: true,
+      demoWorkerEnabled: true,
       documentsKeyPrefix: 'sia-unsch-demo',
     }),
   );
@@ -106,10 +107,12 @@ it('acepta cargar secretos en Lambda sin declararlos en la plantilla de la demo'
     /DatabaseUrl|JwtSecret|IdentityTokenSecret|HmacSecret|StaffSecretKey/,
   );
   template.hasResourceProperties('AWS::Lambda::Function', {
+    ReservedConcurrentExecutions: 3,
     Environment: {
       Variables: {
         CONFIG_PARAMETER_PREFIX: Match.absent(),
         DATABASE_URL: Match.absent(),
+        OUTBOX_DISPATCH_MODE: Match.absent(),
         S3_KEY_PREFIX: 'sia-unsch-demo',
       },
     },

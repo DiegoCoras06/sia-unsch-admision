@@ -1,8 +1,6 @@
 # Registro de despliegue en AWS
 
-La [auditoría del despliegue integral](../../calidad/AUDITORIA-DESPLIEGUE-AWS.md) documenta la ampliación
-del 5 de diciembre, la corrección del visor y la variante aislada propuesta para Worker. El registro siguiente
-conserva el historial de las pilas Api y Web desplegadas.
+La [auditoría del despliegue integral](../../calidad/AUDITORIA-DESPLIEGUE-AWS.md#publicación-y-verificación-en-aws) documenta la ampliación del 5 de diciembre. El visor quedó publicado y la pila Worker quedó activa con sus dos colas exclusivas y un endpoint Interface de SQS. El registro siguiente conserva el historial de Api y Web.
 
 ## PostgreSQL completado
 
@@ -191,6 +189,8 @@ de consultar. Falta definir el correo destinatario para las alertas de US$4 y US
 sigue por debajo de US$0,50 para una hora y hasta 1.000 solicitudes, excluyendo RDS.
 
 ### Retiro de la demo
+
+Antes de retirar Worker, si la API debe seguir disponible, restaurar `OUTBOX_DISPATCH_MODE=inline` conservando sus demás variables. Confirmar que no queden operaciones de la demostración pendientes, deshabilitar los desencadenadores y revisar la DLQ. Tras autorizar el retiro, comenzar por `SiaUnsch-demo-Worker`. Esta pila contiene `vpce-0a93dc3113997912a`, el grupo de seguridad de ese endpoint, las colas `sia-unsch-demo-events` y `sia-unsch-demo-events-dlq`, Lambda, las reglas, el desencadenador y su rol. Comprobar que el endpoint deje de facturar y que se retiren las interfaces y logs retenidos del Worker. Si se conserva el endpoint S3 de la demo, quitar únicamente la regla `OnlyDemoDocumentsFromDemoWorker` de su política. Las colas históricas se conservan.
 
 1. Antes de retirar recursos, revisar el inventario físico actual y autorizar los permisos de borrado únicamente
    sobre esos recursos. Eliminar `SiaUnsch-demo-Web` antes de Api. Esperar que CloudFront se deshabilite y completar

@@ -41,7 +41,8 @@ export class ApiStack extends Stack {
       environment: {
         ...environment,
         FRONTEND_ORIGIN: frontendOrigin.valueAsString,
-        ...(props.demoWorkerEnabled && { OUTBOX_DISPATCH_MODE: 'worker' }),
+        // La demo configura las variables fuera de CloudFormation para conservar los secretos de Lambda.
+        ...(props.demoWorkerEnabled && !props.configureEnvironmentInLambda && { OUTBOX_DISPATCH_MODE: 'worker' }),
       },
     });
     connectLambda(this, apiFunction, props, environment.S3_BUCKET);
