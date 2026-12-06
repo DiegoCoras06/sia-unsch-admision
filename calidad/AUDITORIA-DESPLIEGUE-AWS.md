@@ -2,6 +2,8 @@
 
 Revisión del 5 de diciembre de 2026 desde el commit `2574d58`. El [registro de despliegue](../infra/demo/AWS-DEPLOYMENT.md) conserva el inventario de las pilas actuales, las evidencias del navegador y el retiro. El [portal](https://d1rbkzu153dwg3.cloudfront.net/), la [API pública](https://6cuitvvsg4.execute-api.us-east-2.amazonaws.com/api/v1/health/ready), [Swagger](https://d1rbkzu153dwg3.cloudfront.net/api/docs/) y [OpenAPI](https://d1rbkzu153dwg3.cloudfront.net/api/openapi.json) conservaron sus URLs.
 
+La [validación posterior en AWS](#publicación-y-verificación-en-aws) registra el estado después de aplicar las políticas IAM. Las secciones de diagnóstico y pruebas locales conservan el punto de partida de esa ampliación.
+
 ## Matriz de diagnóstico
 
 Se contrastaron las 194 rutas y 211 operaciones del contrato OpenAPI publicado con el contrato del repositorio. Coincidieron los pares método y ruta. Las referencias locales indican casos disponibles en pruebas o SDD. La columna AWS distingue los flujos con evidencia de los que requieren una prueba funcional.
@@ -79,9 +81,16 @@ flowchart LR
     Lambda -->|S3 Gateway Endpoint| Docs[S3 privado de documentos]
     Lambda --> Logs[CloudWatch Logs]
     DB --- Outbox[Transactional Outbox en PostgreSQL]
+    Rules[Reglas operativas de EventBridge] --> Worker[Lambda Worker ARM64]
+    Worker -->|TLS| DB
+    Worker -->|S3 Gateway Endpoint| Docs
+    Worker -->|Endpoint Interface en us-east-2a| SQS[Cola exclusiva de demo]
+    SQS -->|Lotes| Worker
+    SQS -->|Cinco recepciones| DLQ[DLQ exclusiva de demo]
+    Worker --> Logs
 ```
 
-La extensión pendiente añade EventBridge para las tareas, Lambda Worker y una cola SQS de demo con su DLQ. EventBridge ejecuta el publicador y las tareas periódicas. El publicador lee PostgreSQL, emite identificadores a SQS y el consumidor confirma su efecto en la misma base lógica. El despliegue de las pilas Api y Web permanece activo mientras se prepara esa extensión.
+EventBridge ejecuta el publicador de la outbox y la tarea de notificaciones y resultados cada minuto. El publicador lee PostgreSQL y emite identificadores a SQS. El consumidor confirma el efecto en la misma base lógica. Las reglas diarias de purga y retención permanecen deshabilitadas.
 
 ## Costos estimados
 
@@ -109,3 +118,34 @@ La última consulta autorizada a AWS Budgets confirmó que no había un presupue
 2. Consultar la cuenta sintética con `Show-DemoAccess.ps1`. Mostrar inscripción, consulta, el aislamiento del documento y el panel con un rol de prueba autorizado.
 3. Cuando esté verificado el Worker, mostrar en la misma sesión la inscripción o el evento que lo origina, su confirmación en PostgreSQL y la evidencia de reintento y DLQ con eventos sintéticos.
 4. Presentar Swagger, la arquitectura desplegada y el estado de cada módulo. Retirar los recursos de la demo con el [procedimiento vigente](../infra/demo/AWS-DEPLOYMENT.md#retiro-de-la-demo) y añadir allí el identificador del endpoint, las colas y la pila Worker cuando existan.
+
+## Publicación y verificación en AWS
+
+- **CloudFront.** `SiaUnsch-demo-Web` completó la actualización de la distribución `E10XWN59MTRIH0`. En un contexto nuevo de navegador, el reglamento se abrió dentro del iframe, el enlace apuntó al PDF correcto y la descarga entregó un archivo PDF válido. Las siete rutas públicas de documentos devolvieron `206`, firma `%PDF-`, `application/pdf` y `SAMEORIGIN`. El portal general conservó `DENY`.
+- **Worker y red.** `SiaUnsch-demo-Worker` se creó en Ohio. La función ARM64 confirmó `current_database() = sia_unsch_demo`, `current_user = sia_demo_lambda` y TLS activo. `vpce-0a93dc3113997912a` es el endpoint Interface SQS en `us-east-2a`, con DNS privado general deshabilitado y uso explícito del DNS del endpoint. La política del endpoint S3 exclusivo de la demo conservó la regla de Api y añadió únicamente el ARN del Worker al prefijo `sia-unsch-demo/`.
+- **Colas.** `sia-unsch-demo-events` y `sia-unsch-demo-events-dlq` existen en AWS y usan SSE-SQS. La cola principal tiene 180 segundos de visibilidad y deriva a la DLQ después de cinco recepciones. La DLQ solo acepta redrive de esa cola de demo.
+- **IAM.** El rol de consulta de CDK asumido desde `sia-unsch-deploy` confirmó las nuevas políticas adjuntas. La actualización de CloudFront, la creación de recursos del Worker, la configuración de Lambda, la lectura de ambas colas y la modificación acotada del endpoint S3 confirmaron permisos efectivos para esas operaciones.
+- **Api.** La actualización cambió el artefacto de Lambda y redujo la concurrencia reservada de cinco a tres. El entorno cifrado se conservó durante la operación de CloudFormation. `/api/v1/health/ready` devolvió `200` con PostgreSQL después del cambio. Worker tiene concurrencia reservada de dos y cada entorno usa una conexión.
+- **Outbox.** Un caso sintético se registró mediante la API (`201`) y se consultó (`200`). Los pendientes pasaron de cero a uno con el consumidor deshabilitado. Una invocación del publicador devolvió un evento confirmado por SQS. CloudWatch registró el efecto de correo de prueba una vez. Al volver a enviar el mismo identificador a SQS, el Worker confirmó el lote y el efecto siguió apareciendo una sola vez. Una invocación de Lambda con un lote mixto devolvió únicamente el identificador malformado en `batchItemFailures`. Se usó `EMAIL_PROVIDER=console`.
+- **Redrive.** El mensaje malformado falló cinco veces en el Worker a intervalos de 180 segundos y se observó en `sia-unsch-demo-events-dlq` con `DeadLetterQueueSourceArn` de la cola de demo. Durante el diagnóstico inicial, una lectura manual con visibilidad cero también agotó las recepciones de una copia del evento válido. La outbox volvió a enviarlo, el caso completó su efecto una sola vez y la repetición posterior se confirmó sin duplicarlo. Ambas entregas de diagnóstico quedaron en la DLQ.
+- **Recursos conservados.** Los cuatro bloqueos de acceso público de S3 siguen habilitados en el bucket Angular. `admision-unsch-db` continuó disponible. La cola histórica mantuvo sus 180 segundos y la redirección tras cinco recepciones. El CORS del bucket de documentos conservó el origen local y el origen HTTPS exacto de CloudFront.
+- **Descargas de la API.** La denuncia reveló que el adaptador Lambda convertía bytes PDF a texto. Se configuraron PDF y XLSX como respuestas binarias, conservando imágenes y JSON. Después de publicar, el adjunto de denuncia descargado coincidió byte a byte con el objeto original de S3. El reporte PDF y la ficha tenían referencias internas válidas y ExcelJS abrió el XLSX con una hoja.
+
+### Comprobación funcional por módulo en AWS
+
+| Módulo | Comprobación efectiva en la demo |
+| --- | --- |
+| Convocatorias | El formulario publicado calculó el código para los periodos I y II y creó el borrador `2027-II` (`201`). La API devolvió `400 VALIDATION_ERROR` para el periodo inválido y para el código que no coincidía con el año. La edición de una etapa del borrador se guardó y el calendario público conservó sus fechas. |
+| Configuración | La portada devolvió bloques de contenido. Un comunicado sintético programado se registró en el panel y permaneció fuera del listado público antes de su fecha. |
+| Usuarios | Inicio de sesión sintético, MFA de personal y perfil de postulante comprobados. Cierre de sesión `204` y rechazo `401` al intentar renovar esa sesión. El código por correo, la activación y el cambio de celular se probaron con buzón local. |
+| Seguridad | Postulante y auditor rechazados con `403` al entrar en gestión de usuarios. Soporte cambió el caso sintético a «En atención». Una denuncia sintética devolvió `201`, su PDF privado devolvió `401` sin sesión y la consulta pública presentó solo datos de seguimiento. |
+| Inscripciones | Inscripción y documentos previamente comprobados desde Angular. La consulta actual devolvió los documentos de la misma cuenta sintética. Reinscripción pendiente. |
+| Pagos | Se aprobó un pago sintético con `mock`, se rechazó el segundo intento con `409`, el Worker dejó la inscripción Apta y se obtuvo la ficha PDF. La bandeja de postulante reflejó una notificación de pago. |
+| Expedientes | Bandeja y estadísticas consultadas. No había expedientes y el servicio rechazó al postulante ordinario con `NOT_EXEMPT`. La etapa EXO vigente está cerrada. Quedan por verificar carga, subsanación y dictamen de un expediente EXO sintético. |
+| Exámenes | Se consultaron dos exámenes. La consulta de aula de la inscripción sintética pagada devolvió `NOT_PUBLISHED`. Quedan por verificar reparto y asistencia con una programación preparada para la demo. |
+| Resultados | Se consultaron dos procesos. La consulta individual devolvió `NOT_PUBLISHED`. Quedan por verificar carga, publicación y consulta de un puntaje sintético. |
+| Notificaciones | La bandeja propia y el inventario administrativo respondieron. |
+| Asistente | Contestó con los documentos requeridos y lápiz 2B, citó una fuente y declaró el modo `basico`. |
+| Reportes | Se descargaron en memoria las exportaciones de inscripciones. Se validó la tabla de referencias del PDF y se abrió el XLSX como libro de Excel. |
+
+Las cuatro pruebas locales dirigidas para la copia cubrieron el ingreso de personal, los dos rechazos por validación y la copia válida. Otras cuatro pruebas del adaptador Lambda cubrieron PDF, XLSX, imágenes y JSON. Angular se publicó en el bucket privado existente y las actualizaciones de Api cambiaron su artefacto Lambda sin restaurar variables ni desactivar la outbox. El contrato de Swagger conservó las 194 rutas y 211 operaciones.
