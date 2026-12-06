@@ -9,4 +9,9 @@ const region = process.env['AWS_REGION'] ?? 'us-east-2';
 const parameters = prefix ? await loadAwsParameters(prefix, region) : {};
 const application = createApplication(loadEnv({ ...process.env, ...parameters }));
 
-export const handler = configure({ app: application.app });
+export const handler = configure({
+  app: application.app,
+  binarySettings: {
+    contentTypes: ['image/*', 'application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  },
+});
