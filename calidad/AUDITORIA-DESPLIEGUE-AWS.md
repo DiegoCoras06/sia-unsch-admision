@@ -1,5 +1,7 @@
 # Auditoría del despliegue integral de SIA-UNSCH
 
+La [guía de la ventana académica](DEMO-ACADEMICA-AWS.md) reúne las evidencias más recientes, los usuarios sintéticos y los recorridos preparados para la presentación.
+
 Revisión del 5 de diciembre de 2026 desde el commit `2574d58`. El [registro de despliegue](../infra/demo/AWS-DEPLOYMENT.md) conserva el inventario de las pilas actuales, las evidencias del navegador y el retiro. El [portal](https://d1rbkzu153dwg3.cloudfront.net/), la [API pública](https://6cuitvvsg4.execute-api.us-east-2.amazonaws.com/api/v1/health/ready), [Swagger](https://d1rbkzu153dwg3.cloudfront.net/api/docs/) y [OpenAPI](https://d1rbkzu153dwg3.cloudfront.net/api/openapi.json) conservaron sus URLs.
 
 La [validación posterior en AWS](#publicación-y-verificación-en-aws) registra el estado después de aplicar las políticas IAM. Las secciones de diagnóstico y pruebas locales conservan el punto de partida de esa ampliación.

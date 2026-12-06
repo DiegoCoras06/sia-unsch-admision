@@ -1,0 +1,54 @@
+{
+  "startedAt": "2026-12-06T04:56:39.316Z",
+  "expiresAt": "2026-12-13T04:56:39.316Z",
+  "changed": [
+    {
+      "code": "ORD_REGULAR",
+      "startsAt": "2026-12-03T23:32:54.789Z",
+      "endsAt": "2026-12-13T04:56:39.316Z"
+    },
+    {
+      "code": "EXO_REGULAR",
+      "startsAt": "2026-12-06T04:51:39.316Z",
+      "endsAt": "2026-12-13T04:56:39.316Z"
+    },
+    {
+      "code": "REINS",
+      "startsAt": "2026-12-06T04:51:39.316Z",
+      "endsAt": "2026-12-13T04:56:39.316Z"
+    },
+    {
+      "code": "DELIVERY",
+      "startsAt": "2026-12-06T04:51:39.316Z",
+      "endsAt": "2026-12-13T04:56:39.316Z"
+    },
+    {
+      "code": "EXAM_EXO",
+      "startsAt": "2026-12-06T15:29:00.000Z",
+      "endsAt": "2026-12-06T16:02:00.000Z"
+    },
+    {
+      "code": "EXAM_ORD",
+      "startsAt": "2026-12-12T04:56:39.316Z",
+      "endsAt": "2026-12-12T06:56:39.316Z"
+    }
+  ],
+  "exams": [
+    {
+      "code": "EXO",
+      "id": "f340a22b-28cc-470c-be58-66b814d1aac2",
+      "published": true,
+      "rooms": 90,
+      "opens": "2026-12-06T15:29:00.000Z",
+      "closes": "2026-12-06T16:02:00.000Z"
+    },
+    {
+      "code": "ORD",
+      "id": "f9a1914b-69c0-4deb-937f-d4237229d56e",
+      "published": false,
+      "rooms": 90,
+      "opens": "2026-12-12T04:56:39.316Z",
+      "closes": "2026-12-12T06:56:39.316Z"
+    }
+  ]
+}

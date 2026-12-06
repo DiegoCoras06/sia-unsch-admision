@@ -1,0 +1,95 @@
+# Demostración académica de SIA-UNSCH en AWS
+
+La ventana va del **5 de diciembre de 2026 a las 23:56** al **12 de diciembre de 2026 a las 23:56**, hora de Lima. Las etapas temporalmente abiertas se cierran por fecha. La infraestructura y los registros sintéticos permanecen disponibles hasta que se haga el retiro por separado.
+
+- [Portal público](https://d1rbkzu153dwg3.cloudfront.net/)
+- [Ingreso del personal](https://d1rbkzu153dwg3.cloudfront.net/admin/ingreso)
+- [Ingreso de postulantes](https://d1rbkzu153dwg3.cloudfront.net/ingresar)
+- [Swagger](https://d1rbkzu153dwg3.cloudfront.net/api/docs/) y [OpenAPI](https://d1rbkzu153dwg3.cloudfront.net/api/openapi.json)
+
+## Credenciales y roles
+
+Desde la raíz del repositorio, abrir la credencial del rol con `./infra/demo/Show-DemoAccess.ps1 -Rol ADMISION`, sustituyendo el rol según la tabla. El cuadro de Windows utiliza el almacén cifrado local y muestra un código MFA de corta duración cuando corresponde. Para la cuenta de postulante existente se usa `-Rol POSTULANTE`. Para la cuenta que completó la activación en esta ventana se usa `-Rol POSTULANTE_ACTIVADO`.
+
+| Rol | Qué mostrar en el panel |
+| --- | --- |
+| `ADMIN` | Panel general, personal, permisos y auditoría |
+| `ADMISION` | Convocatorias, cronograma, comunicados, asignación y aprobación de resultados |
+| `TESORERIA` | Órdenes, pagos simulados, comprobantes y reportes de pagos |
+| `EVALUADOR` | Expedientes asignados, documentos, observaciones y dictamen |
+| `COORDINADOR_EXAMEN` | Programación, aulas habilitadas y distribución |
+| `RESPONSABLE_AULA` | Registro de ingreso, asistencia e incidencias |
+| `OPERADOR_RESULTADOS` | Importación de puntajes y envío de orden de mérito a aprobación |
+| `SOPORTE` | Casos de atención y denuncias sintéticas |
+| `AUDITOR` | Auditoría y reportes con el alcance de lectura de su rol |
+
+El buzón usa direcciones con formato `activacion-<DNI sintético>@example.invalid`. Para una activación en vivo, abrir **Crear cuenta**, registrar el DNI sintético `99900049` y utilizar `./infra/demo/Show-DemoActivation.ps1 -Correo activacion-99900049@example.invalid` cuando llegue su código. La consulta usa S3 privado y el perfil local `sia-unsch-deploy`. El código se entrega fuera del portal, con correo de prueba. La outbox lo procesa en el ciclo del Worker. Se verificaron desde Angular el alta, la recepción cifrada, la confirmación y el inicio de sesión del DNI sintético `99900039`.
+
+## Inscripción en vivo
+
+Usar el DNI sintético `99900048` para la inscripción ordinaria y `99900049` con dígito verificador `5` para el alta de una cuenta en vivo. Evitar inscribir ambos antes de la exposición. Para el formulario de inscripción se puede usar lugar de nacimiento y residencia **Ayacucho → Huamanga → Ayacucho**, fecha de nacimiento `14/03/2008`, egreso `2025`, un colegio ficticio y el correo `activacion-99900048@example.invalid`. Elegir modalidad Ordinario y un programa que muestre vacantes. Como foto de prueba se puede seleccionar la [imagen local de ejemplo](../apps/frontend/public/img/escudo-unsch.jpg), que el formulario recorta. Como adjunto usar el [PDF sintético](../infra/demo/datos/documento-sintetico.pdf).
+
+En **Mi inscripción**, elegir **Pagar ahora → Pagar con tarjeta** dentro del recuadro **Pasarela simulada**. El pago genera una constancia ficticia. La confirmación de la inscripción y la habilitación de la ficha pueden tardar hasta que el Worker procese el evento. Consultar nuevamente después de un ciclo, aproximadamente un minuto.
+
+## Casos preparados
+
+| Caso | DNI sintético | Código | Uso durante la exposición |
+| --- | --- | --- | --- |
+| Exonerado que asistió | `99900031` | `27000033` | Expediente, pago, aula `A-101` y resultado «No admitido», 55,00 puntos |
+| Reinscripción creada | `99900031` | `27000066` | Reinscripción al Ordinario pendiente del pago simulado de S/ 180,00 |
+| Exonerado ausente | `99900037` | `27000058` | Resultado «Ausente» y caso disponible para efectuar una reinscripción en vivo |
+| Inscripción ordinaria en vivo | `99900048` | Se genera al registrar | Inscripción, documento, pago simulado y ficha |
+| Activación en vivo | `99900049` | Verificador `5` | Alta y activación desde Angular con el buzón privado |
+
+El [calendario aplicado](../infra/demo/calendario-ventana-demo.json) conserva las fechas exactas de la ventana. El Ordinario mantiene inscripción abierta hasta el 12 de diciembre a las 23:56 de Lima. Su horario de examen es independiente y la asignación de aulas del Ordinario todavía no se confirma. El [CSV de lectora](../infra/demo/datos/lectora-exo-demo.csv) es el que se importó en el examen EXO. Para la exposición, revisar el lote y la publicación existente desde el panel de Resultados.
+
+## Guion de presentación
+
+1. Abrir el portal en una ventana privada. Mostrar Programas, Cronograma y el reglamento en el visor. Destacar que los PDF públicos y los documentos privados tienen controles diferentes.
+2. Usar una identidad reservada para recorrer la inscripción del Ordinario. Seleccionar un programa con vacantes, adjuntar una foto de prueba y guardar la solicitud. Volver a **Mi inscripción** con DNI y código. Cargar un documento sintético, pagar en la pasarela simulada y descargar la ficha cuando se confirme la inscripción.
+3. Abrir **Mi inscripción** con `99900031` y `27000033`. Comparar la vista del postulante con el dictamen del evaluador y su historial de observaciones y subsanación.
+4. Ingresar como coordinador para mostrar la distribución y luego consultar el aula `A-101` como postulante. Mostrar el cierre de asistencia y el registro del responsable desde su panel.
+5. Mostrar el lote CSV y la aprobación separada de resultados. Consultar los 55,00 puntos con `99900031` y `27000033`, y la condición de ausente con `99900037` y `27000058`. Con el segundo par se puede iniciar **Reinscripción al Ordinario** y crear una orden independiente por S/ 180,00.
+6. Mostrar la activación desde Angular con el buzón privado. Enseñar un caso de Soporte, una notificación, una consulta al asistente con su fuente y un reporte PDF o XLSX.
+7. Cerrar con Swagger, el diagrama de arquitectura, las evidencias de outbox, SQS y DLQ, y los costos de la ventana.
+
+## Matriz de validación en AWS
+
+La columna de evidencia indica qué se verificó en el entorno público. La [auditoría de despliegue](AUDITORIA-DESPLIEGUE-AWS.md#publicación-y-verificación-en-aws) conserva las comprobaciones previas que se reutilizaron en la demostración.
+
+Las [evidencias de la ventana](resultados/aws-demo-2026-12/README.md) incluyen capturas y observaciones de los recorridos ejecutados desde Angular.
+
+| Módulo | Comprobación en AWS | Evidencia |
+| --- | --- | --- |
+| Convocatorias | Se creó el borrador `2027-II` y se verificaron las etapas activas de `2027-I`, con fechas originales respaldadas. | Angular y consulta del cronograma publicado |
+| Configuración | Se programó un comunicado sintético y se verificó su exclusión del listado público antes de la fecha. | Panel y consulta pública de la auditoría |
+| Usuarios | Se completaron alta, activación e ingreso del postulante `99900039` con el buzón privado. | Angular y objeto cifrado de S3 |
+| Seguridad | Se comprobaron los nueve roles con MFA, el `403` de Auditor en gestión de usuarios y el aislamiento de documentos del postulante. Soporte atendió un caso sintético. | Paneles y controles de API de la auditoría |
+| Inscripciones | El flujo ordinario admitió registro, consulta y PDF privado. La reinscripción creó un nuevo código por S/ 180,00 y quedó otro exonerado elegible. | Angular y comprobaciones de S3 |
+| Pagos | Los dos exonerados completaron el pago simulado desde Angular y quedaron aptos. La auditoría registró un `409` ante el cobro repetido y una ficha PDF válida. | Angular, comprobantes simulados y confirmación del Worker |
+| Expedientes | El evaluador autorizó los dos casos EXO. El primero pasó por carga de cinco documentos, asignación, observación y subsanación. | Angular, documentos sintéticos en S3 y estados persistidos |
+| Exámenes | Se distribuyeron y publicaron las aulas de los dos exonerados. `27000033` consultó el aula `A-101` y descargó su ficha en PDF. Se registró su asistencia a tiempo y se cerró el examen. | Angular en el portal, Coordinación de Examen y Responsable de Aula |
+| Resultados | Se importó un puntaje válido, se procesó el orden de mérito y Admisión aprobó la versión 1. El portal mostró «No admitido» con 55,00 puntos y «Ausente» sin puntaje. | Angular con dos roles distintos y consulta pública con DNI y código |
+| Notificaciones | Se verificaron la bandeja, el aviso de pago, el envío cifrado de activación y la entrega de un solo efecto al repetir un evento. Un mensaje malformado llegó a la DLQ tras cinco recepciones. | Angular, S3, estados de outbox, SQS, DLQ y CloudWatch |
+| Asistente | Respondió sobre los documentos requeridos y el lápiz 2B, con una fuente en modo básico. | Consulta verificada en la auditoría |
+| Reportes | Se verificó un PDF con referencias internas válidas y se abrió el XLSX de inscripciones. | Descargas protegidas y validación de archivos de la auditoría |
+
+Las pruebas locales dirigidas al expediente aprobaron ocho casos, incluido un evento de observación que llega después de la autorización. Otras ocho pruebas dirigidas comprobaron, entre otros casos, la renovación de una sola conexión física y la continuidad de una transacción. La publicación actualizó únicamente el código de las funciones de Api y Worker. La API quedó lista y el Worker confirmó TLS con `sia_unsch_demo`.
+
+## Costos de la ventana
+
+El costo fijo del endpoint Interface de SQS en una zona es **US$0,01 por hora**, equivalente a **US$1,68 en siete días**, más **US$0,01 por GB** en el primer tramo. El buzón usa objetos pequeños del bucket privado existente. Las solicitudes de Lambda, API Gateway, SQS, CloudFront, S3 y los logs se facturan según el consumo y las cuotas aplicables. [AWS PrivateLink](https://aws.amazon.com/privatelink/pricing/) · [Amazon SQS](https://aws.amazon.com/sqs/pricing/) · [Amazon S3](https://aws.amazon.com/s3/pricing/)
+
+El escenario sin cuota gratuita se estima en **US$2,38 adicionales** durante siete días, excluyendo el RDS existente. Con el RDS del proyecto se proyectan **US$6,44**. Son estimaciones, sujetas al uso real y a las cuotas de la cuenta. [Desglose en dólares y soles](AUDITORIA-DESPLIEGUE-AWS.md#costos-estimados)
+
+Para una hora con hasta cinco personas y 1.000 solicitudes, el escenario sin cuota gratuita estima aproximadamente **US$0,06 adicionales** incluyendo la hora del endpoint. La hora de exposición forma parte de los siete días del cálculo anterior.
+
+La lectura del importe facturado en Cost Explorer devolvió `AccessDenied` para `ce:GetCostAndUsage` con el perfil de despliegue. El importe de facturación debe consultarse con un perfil autorizado de la cuenta.
+
+## Restauración y retiro
+
+1. Al terminar la evaluación, conservar las evidencias y abrir el [respaldo exacto del calendario](../infra/demo/calendario-anterior-demo.json). Incluye las 13 etapas y los dos horarios de examen, en UTC. Para editar en el panel, convertir a hora de Lima, restando cinco horas.
+2. Con el rol de Admisión, revisar **Convocatoria → Cronograma** y restaurar las fechas de las etapas modificadas según el respaldo. Con el coordinador, usar **Exámenes → Programación** para recuperar las horas originales de ingreso, cierre y publicación. Si Angular solicita un motivo, consignar «Restauración de la ventana de demostración».
+3. Abrir el cronograma público y comprobar las fechas restauradas. Mantener los registros sintéticos y su auditoría como evidencia. Restaurar fechas no reabre la asistencia cerrada ni revierte resultados ya publicados.
+4. El buzón deja de escribir y presentar códigos al vencer la ventana. Para retirarlo por completo, eliminar únicamente `DEMO_MAILBOX_KEY` y `DEMO_MAILBOX_UNTIL` de la Lambda Worker conservando sus demás variables. Si se autoriza después, retirar solo `sia-unsch-demo/buzon-demo/` del bucket privado y el archivo local cifrado del buzón.
+5. Si la infraestructura ya no se utilizará, seguir el [procedimiento de retiro de la demo](../infra/demo/AWS-DEPLOYMENT.md#retiro-de-la-demo). La expiración del calendario, por sí sola, no detiene el cobro del endpoint de SQS.

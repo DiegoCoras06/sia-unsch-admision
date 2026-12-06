@@ -1,0 +1,100 @@
+{
+  "origin": "https://d1rbkzu153dwg3.cloudfront.net",
+  "capturedAt": "2026-12-06T04:54:50.888Z",
+  "callCode": "2027-I",
+  "stages": [
+    {
+      "code": "ORD_REGULAR",
+      "startsAt": "2026-12-03T23:32:54.789Z",
+      "endsAt": "2026-12-11T23:32:54.789Z"
+    },
+    {
+      "code": "ORD_FICHA",
+      "startsAt": "2026-09-07T05:00:00.000Z",
+      "endsAt": "2026-11-07T04:59:59.999Z"
+    },
+    {
+      "code": "ORD_EXTEMP",
+      "startsAt": "2026-11-07T05:00:00.000Z",
+      "endsAt": "2026-11-15T04:59:59.999Z"
+    },
+    {
+      "code": "EXO_REGULAR",
+      "startsAt": "2026-09-07T05:00:00.000Z",
+      "endsAt": "2026-10-31T04:59:59.999Z"
+    },
+    {
+      "code": "EXO_EXTEMP",
+      "startsAt": "2026-10-31T05:00:00.000Z",
+      "endsAt": "2026-11-10T04:59:59.999Z"
+    },
+    {
+      "code": "CEPRE_ADJ",
+      "startsAt": "2026-11-11T05:00:00.000Z",
+      "endsAt": "2026-11-12T04:59:59.999Z"
+    },
+    {
+      "code": "CEPRE_REGULAR",
+      "startsAt": "2026-11-11T05:00:00.000Z",
+      "endsAt": "2026-11-13T04:59:59.999Z"
+    },
+    {
+      "code": "CEPRE_EXTEMP",
+      "startsAt": "2026-11-13T05:00:00.000Z",
+      "endsAt": "2026-11-14T04:59:59.999Z"
+    },
+    {
+      "code": "EXAM_EXO",
+      "startsAt": "2026-11-15T12:00:00.000Z",
+      "endsAt": "2026-11-16T04:59:59.999Z"
+    },
+    {
+      "code": "REINS",
+      "startsAt": "2026-11-16T05:00:00.000Z",
+      "endsAt": "2026-11-18T04:59:59.999Z"
+    },
+    {
+      "code": "EXAM_ORD",
+      "startsAt": "2026-11-22T11:30:00.000Z",
+      "endsAt": "2026-11-23T04:59:59.999Z"
+    },
+    {
+      "code": "DELIVERY",
+      "startsAt": "2026-11-24T05:00:00.000Z",
+      "endsAt": "2026-12-03T04:59:59.999Z"
+    },
+    {
+      "code": "DELIVERY_EXT",
+      "startsAt": "2026-12-03T05:00:00.000Z",
+      "endsAt": "2026-12-04T04:59:59.999Z"
+    }
+  ],
+  "exams": [
+    {
+      "id": "f340a22b-28cc-470c-be58-66b814d1aac2",
+      "code": "EXO",
+      "name": "Examen de Exonerados",
+      "modalities": [
+        "EXO"
+      ],
+      "entryOpensAt": "2026-11-15T12:00:00.000Z",
+      "entryClosesAt": "2026-11-15T13:30:00.000Z",
+      "durationMinutes": 180,
+      "place": "Ciudad Universitaria UNSCH",
+      "publishAt": "2026-11-14T12:00:00.000Z"
+    },
+    {
+      "id": "f9a1914b-69c0-4deb-937f-d4237229d56e",
+      "code": "ORD",
+      "name": "Examen Ordinario",
+      "modalities": [
+        "ORD"
+      ],
+      "entryOpensAt": "2026-11-22T11:30:00.000Z",
+      "entryClosesAt": "2026-11-22T13:30:00.000Z",
+      "durationMinutes": 180,
+      "place": "Ciudad Universitaria UNSCH",
+      "publishAt": "2026-11-21T11:30:00.000Z"
+    }
+  ]
+}

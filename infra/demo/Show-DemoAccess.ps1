@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('POSTULANTE', 'ADMIN', 'ADMISION', 'TESORERIA', 'EVALUADOR', 'COORDINADOR_EXAMEN', 'RESPONSABLE_AULA', 'OPERADOR_RESULTADOS', 'SOPORTE', 'AUDITOR')]
+    [ValidateSet('POSTULANTE', 'POSTULANTE_ACTIVADO', 'ADMIN', 'ADMISION', 'TESORERIA', 'EVALUADOR', 'COORDINADOR_EXAMEN', 'RESPONSABLE_AULA', 'OPERADOR_RESULTADOS', 'SOPORTE', 'AUDITOR')]
     [string]$Rol = 'POSTULANTE'
 )
 
@@ -36,7 +36,11 @@ function Get-DemoTotp([string]$Secret, [long]$Timestamp = [DateTimeOffset]::UtcN
     return [pscustomobject]@{ Codigo = ($number % 1000000).ToString('D6'); Tiempo = 30 - ($Timestamp % 30) }
 }
 
-$name = if ($Rol -eq 'POSTULANTE') { '.env.aws-demo-access.dpapi' } else { '.env.aws-demo-staff.dpapi' }
+$name = switch ($Rol) {
+    'POSTULANTE' { '.env.aws-demo-access.dpapi' }
+    'POSTULANTE_ACTIVADO' { '.env.aws-demo-window-access.dpapi' }
+    default { '.env.aws-demo-staff.dpapi' }
+}
 $credentialPath = Join-Path $PSScriptRoot "../../apps/backend/$name"
 if (-not (Test-Path -LiteralPath $credentialPath -PathType Leaf)) {
     throw 'No se encontró el archivo local cifrado para la cuenta sintética.'
@@ -47,7 +51,7 @@ $protected = ConvertTo-SecureString ([IO.File]::ReadAllText($credentialPath).Tri
 $memory = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($protected)
 try {
     $access = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($memory) | ConvertFrom-Json
-    if ($Rol -eq 'POSTULANTE') {
+    if ($Rol -in @('POSTULANTE', 'POSTULANTE_ACTIVADO')) {
         $message = "Usuario: $($access.usuario)`r`nContraseña: $($access.contrasena)"
     } else {
         $staff = $access.PSObject.Properties[$Rol].Value
