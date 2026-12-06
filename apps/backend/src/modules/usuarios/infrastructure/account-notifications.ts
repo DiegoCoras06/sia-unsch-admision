@@ -42,7 +42,7 @@ export function subscribeAccountNotifications(outbox: Outbox, email: EmailSender
       `Tu código para verificar tu correo es <strong style="font-size:22px;letter-spacing:4px">${e.code}</strong>.`,
       'Vence en 15 minutos. Si no solicitaste este código, ignora este mensaje.',
     ]);
-    await email.send({ to: e.email, subject: 'Código de verificación - Admisión UNSCH', html, text });
+    await email.send({ to: e.email, subject: 'Código de verificación - Admisión UNSCH', html, text, verificationCode: e.code });
   });
 
   outbox.subscribe('CuentaCreada', async (e) => {

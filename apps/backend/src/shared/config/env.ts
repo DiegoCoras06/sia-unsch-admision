@@ -52,6 +52,8 @@ const schema = z
     CHAT_DAILY_BUDGET_USD: z.coerce.number().nonnegative().default(1),
     CHAT_RETENTION_DAYS: z.coerce.number().int().positive().default(90),
     EMAIL_PROVIDER: z.enum(['file', 'console', 'ses']).default('file'),
+    DEMO_MAILBOX_KEY: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
+    DEMO_MAILBOX_UNTIL: z.iso.datetime({ offset: true }).optional(),
     EMAIL_FROM: z.string().default('Admisión UNSCH (proyecto académico) <no-reply@sia-unsch.local>'),
     // Amazon SES: región de la identidad verificada y, opcional, el conjunto de configuración para eventos de entrega/rebote.
     SES_REGION: z.string().default('us-east-2'),
@@ -78,6 +80,16 @@ const schema = z
       'EMAIL_PROVIDER=ses requiere EMAIL_FROM con una dirección verificada en SES, p. ej. "Admisión UNSCH <tu-correo@dominio>" (y credenciales de AWS con permiso ses:SendEmail)',
     path: ['EMAIL_FROM'],
   })
+  .refine(
+    (e) =>
+      (!e.DEMO_MAILBOX_KEY && !e.DEMO_MAILBOX_UNTIL) ||
+      (e.APP_ENV === 'demo' &&
+        e.EMAIL_PROVIDER === 'console' &&
+        e.FILE_STORAGE === 's3' &&
+        e.S3_KEY_PREFIX === 'sia-unsch-demo' &&
+        Boolean(e.DEMO_MAILBOX_KEY && e.DEMO_MAILBOX_UNTIL)),
+    { message: 'El buzón requiere el almacenamiento privado y el correo de prueba de la demo.', path: ['DEMO_MAILBOX_KEY'] },
+  )
   .refine((e) => e.IDENTITY_PROVIDER !== 'apiperu' || e.APIPERU_TOKEN, {
     message: 'IDENTITY_PROVIDER=apiperu requiere APIPERU_TOKEN (token de apiperu.dev, sección «Api Tokens»)',
     path: ['IDENTITY_PROVIDER'],

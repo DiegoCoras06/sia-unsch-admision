@@ -55,8 +55,9 @@ export class RecordingEmailSender implements EmailSender {
       email: m.to.toLowerCase(),
       event: m.event ?? 'SISTEMA',
       subject: m.subject.slice(0, 200),
-      html: m.html,
-      text: m.text,
+      // El código se entrega al transporte y no se copia al historial consultable del panel.
+      html: m.verificationCode ? '' : m.html,
+      text: m.verificationCode ? '' : m.text,
       attempts: 1,
     };
     try {

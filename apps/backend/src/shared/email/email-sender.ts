@@ -10,6 +10,8 @@ export interface EmailMessage {
   text: string;
   /** Tipo de aviso para el registro de notificaciones (M11); opcional. */
   event?: string;
+  /** Dato interno para entregar el código solamente en el buzón cifrado de la demo. */
+  verificationCode?: string;
 }
 
 /** Puerto de envío de correo (ADR-007). */

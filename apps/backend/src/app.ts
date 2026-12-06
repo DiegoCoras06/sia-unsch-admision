@@ -13,6 +13,7 @@ import { shiftedClock, systemClock, type Clock } from './shared/clock/clock.js';
 import type { Env } from './shared/config/env.js';
 import { createPrismaClient, type Db } from './shared/db/prisma.js';
 import { ConsoleEmailSender, FileEmailSender, type EmailSender } from './shared/email/email-sender.js';
+import { DemoMailbox } from './shared/email/demo-mailbox.js';
 import { SesEmailSender } from './shared/email/ses-email-sender.js';
 import { Outbox } from './shared/events/outbox.js';
 import { SqsEventQueue, type EventQueue } from './shared/events/event-queue.js';
@@ -95,6 +96,11 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
       env.dbMaxConnections,
       env.DB_SSL_CA ? path.resolve(backendDir, env.DB_SSL_CA) : undefined,
     );
+  const storage =
+    overrides.storage ??
+    (env.FILE_STORAGE === 's3' && env.S3_BUCKET
+      ? new S3FileStorage({ bucket: env.S3_BUCKET, region: env.S3_REGION, keyPrefix: env.S3_KEY_PREFIX })
+      : new LocalFileStorage(path.join(backendDir, '.dev-storage')));
   const rawTransport =
     overrides.email ??
     (env.EMAIL_PROVIDER === 'ses'
@@ -105,7 +111,11 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
       : env.EMAIL_PROVIDER === 'console'
         ? new ConsoleEmailSender(logger)
         : new FileEmailSender(path.join(backendDir, '.dev-mail'), logger));
-  const transport: EmailSender = { send: (message) => circuits.execute('email', () => rawTransport.send(message)) };
+  const sender =
+    !overrides.email && env.DEMO_MAILBOX_KEY && env.DEMO_MAILBOX_UNTIL
+      ? new DemoMailbox(rawTransport, storage, clock, Buffer.from(env.DEMO_MAILBOX_KEY, 'hex'), new Date(env.DEMO_MAILBOX_UNTIL))
+      : rawTransport;
+  const transport: EmailSender = { send: (message) => circuits.execute('email', () => sender.send(message)) };
   logger.info(
     { provider: env.EMAIL_PROVIDER, region: env.EMAIL_PROVIDER === 'ses' ? env.SES_REGION : undefined },
     'Correo saliente',
@@ -126,11 +136,6 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
   if (env.APP_FIXED_NOW) logger.warn({ now: clock.now().toISOString() }, 'Reloj simulado activo (APP_FIXED_NOW)');
 
   // ── Módulos ──────────────────────────────────────────────────────────
-  const storage =
-    overrides.storage ??
-    (env.FILE_STORAGE === 's3' && env.S3_BUCKET
-      ? new S3FileStorage({ bucket: env.S3_BUCKET, region: env.S3_REGION, keyPrefix: env.S3_KEY_PREFIX })
-      : new LocalFileStorage(path.join(backendDir, '.dev-storage')));
   logger.info(
     { storage: env.FILE_STORAGE, bucket: env.FILE_STORAGE === 's3' ? env.S3_BUCKET : undefined },
     'Almacenamiento de archivos',
