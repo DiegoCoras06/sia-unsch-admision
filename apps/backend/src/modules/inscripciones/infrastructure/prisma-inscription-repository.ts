@@ -4,6 +4,7 @@ import {
   DuplicateApplicationError,
   type ApplicationFilter,
   type ApplicationRecord,
+  type DossierProjectionStatus,
   type InscriptionRepository,
   type InscriptionUnitOfWork,
   type NewApplication,
@@ -54,6 +55,17 @@ class PrismaInscriptionUnitOfWork implements InscriptionUnitOfWork {
 
   findByCode(applicantCode: string) {
     return this.tx.application.findUnique({ where: { applicantCode } });
+  }
+
+  async lockDossierStatus(applicantCode: string): Promise<DossierProjectionStatus | null> {
+    const [dossier] = await this.tx.$queryRaw<{ status: DossierProjectionStatus }[]>`
+      SELECT "status"::text FROM "expedientes"."dossiers" WHERE "applicant_code" = ${applicantCode} FOR UPDATE`;
+    return dossier?.status ?? null;
+  }
+
+  async updateProjectedStatus(applicantCode: string, current: InscriptionStatus, target: InscriptionStatus) {
+    const updated = await this.tx.application.updateMany({ where: { applicantCode, status: current }, data: { status: target } });
+    return updated.count === 1;
   }
 
   async setStatus(applicantCode: string, status: InscriptionStatus) {

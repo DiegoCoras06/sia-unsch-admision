@@ -92,12 +92,16 @@ export interface InscriptionUnitOfWork {
   /** Lanza `DuplicateApplicationError` si el documento ya tiene inscripción en la convocatoria. */
   create(data: NewApplication): Promise<ApplicationRecord>;
   findByCode(applicantCode: string): Promise<ApplicationRecord | null>;
+  lockDossierStatus(applicantCode: string): Promise<DossierProjectionStatus | null>;
+  updateProjectedStatus(applicantCode: string, current: InscriptionStatus, target: InscriptionStatus): Promise<boolean>;
   setStatus(applicantCode: string, status: InscriptionStatus): Promise<void>;
   /** Cambia de PENDIENTE_PAGO a APTA; false si no estaba pendiente de pago. */
   markPaidIfPending(applicantCode: string): Promise<boolean>;
   /** Borra los datos personales y los documentos adjuntos (retención, RF-13.10). */
   anonymize(application: ApplicationRecord, now: Date): Promise<void>;
 }
+
+export type DossierProjectionStatus = 'BORRADOR' | 'EN_REVISION' | 'OBSERVADO' | 'AUTORIZADO' | 'RECHAZADO' | 'NO_SUBSANADO';
 
 /**
  * Repositorio de M03 Inscripciones (Clean Architecture): el caso de uso decide, el repositorio guarda.

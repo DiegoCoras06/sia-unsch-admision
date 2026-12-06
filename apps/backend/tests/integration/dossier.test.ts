@@ -355,6 +355,20 @@ describe('Evaluación (Historia 3) y subsanación (Historia 4)', () => {
     expect((await t.db.application.findUniqueOrThrow({ where: { applicantCode: code } })).status).toBe(
       'PENDIENTE_PAGO',
     );
+    // Una entrega tardía de SQS no vuelve a observar una inscripción con expediente autorizado.
+    await t.db.$transaction((tx) =>
+      t.outbox.publish(tx, 'ExpedienteDictaminado', {
+        applicantCode: code,
+        email: `exo${DNI}@example.com`,
+        firstNames: 'Postulante de prueba',
+        decision: 'OBSERVADO',
+        note: null,
+        deadline: null,
+        observed: [],
+      }),
+    );
+    await drain();
+    expect((await t.db.application.findUniqueOrThrow({ where: { applicantCode: code } })).status).toBe('PENDIENTE_PAGO');
     await t.request.post('/api/v1/payments/session').send(who()).expect(201);
   });
 

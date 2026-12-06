@@ -127,10 +127,10 @@ export function createInscripcionesModule(deps: {
 
   // M06 (spec 004): el estado de la inscripción de exonerado sigue al expediente (RN-24, RF-04.09).
   deps.outbox.subscribe('ExpedienteEnviado', async (e) => {
-    await service.applyDossierDecision(e.applicantCode, 'EN_REVISION');
+    await service.synchronizeDossierStatus(e.applicantCode);
   });
   deps.outbox.subscribe('ExpedienteDictaminado', async (e) => {
-    await service.applyDossierDecision(e.applicantCode, e.decision);
+    await service.synchronizeDossierStatus(e.applicantCode);
   });
 
   const documents = new ApplicationDocuments({ ...deps, persistence: deps.db });

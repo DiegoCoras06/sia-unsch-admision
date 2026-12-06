@@ -987,23 +987,24 @@ export class InscriptionService {
   }
 
   /** Reacción al dictamen del expediente (M06): el estado de la inscripción sigue al expediente (RN-24). */
-  async applyDossierDecision(
-    applicantCode: string,
-    decision: 'AUTORIZADO' | 'OBSERVADO' | 'EN_REVISION' | 'RECHAZADO' | 'NO_SUBSANADO',
-  ) {
-    const target = {
-      AUTORIZADO: 'PENDIENTE_PAGO',
-      OBSERVADO: 'OBSERVADA',
-      EN_REVISION: 'PENDIENTE_VALIDACION',
-      RECHAZADO: 'ANULADA',
-      NO_SUBSANADO: 'ANULADA',
-    }[decision] as InscriptionStatus;
+  async synchronizeDossierStatus(applicantCode: string) {
     return this.d.repo.transaction(async (uow) => {
       const { tx } = uow;
+      // SQS Standard puede volver a entregar un aviso anterior a un dictamen más reciente.
+      const decision = await uow.lockDossierStatus(applicantCode);
+      if (!decision || decision === 'BORRADOR') return false;
+      const target = {
+        AUTORIZADO: 'PENDIENTE_PAGO',
+        OBSERVADO: 'OBSERVADA',
+        EN_REVISION: 'PENDIENTE_VALIDACION',
+        RECHAZADO: 'ANULADA',
+        NO_SUBSANADO: 'ANULADA',
+      } as const;
+      const next = target[decision];
       const row = await uow.findByCode(applicantCode);
-      if (!row || row.status === target || row.status === 'APTA')
-        return row ? { email: row.email, firstNames: row.firstNames, changed: false } : null;
-      await uow.setStatus(applicantCode, target);
+      if (!row || row.modality !== 'EXO' || row.status === next || row.status === 'APTA' || row.status === 'ANULADA')
+        return false;
+      if (!(await uow.updateProjectedStatus(applicantCode, row.status, next))) return false;
       await this.d.audit.record(
         {
           actorUserId: null,
@@ -1011,11 +1012,11 @@ export class InscriptionService {
           resourceType: 'application',
           resourceId: applicantCode,
           before: { status: row.status },
-          after: { status: target, decision },
+          after: { status: next, decision },
         },
         tx,
       );
-      return { email: row.email, firstNames: row.firstNames, changed: true };
+      return true;
     });
   }
 

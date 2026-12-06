@@ -76,6 +76,7 @@ export interface Application {
   /** Ciclos periódicos de M11 (avisos y cola de correo) y M09 (publicación y ingreso). */
   notifications: { tick(): Promise<{ queued: number; sent: number }> };
   results: { tick(): Promise<{ queued: number; lost: number }> };
+  reconcileDemoDossier(applicantCode: string): Promise<boolean>;
   /** RF-13.10: anonimiza las inscripciones que superan `retencion.inscripciones_anios`. */
   retention: { inscriptions(): Promise<number> };
   /** AC01: carga de antemano el catálogo en la caché (al arrancar y cada pocos minutos). */
@@ -541,6 +542,14 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
     assistant: asistente.service,
     notifications: notificaciones.service,
     results: resultados.service,
+    reconcileDemoDossier: async (applicantCode) => {
+      if (env.APP_ENV !== 'demo') throw new Error('La reconciliación manual requiere la demo.');
+      const candidate = await db.application.findUnique({ where: { applicantCode }, select: { documentNumber: true } });
+      if (!candidate || !/^999000(?:0[1-9]|[1-4]\d|50)$/.test(candidate.documentNumber)) {
+        throw new Error('La reconciliación manual requiere una identidad sintética.');
+      }
+      return inscripciones.service.synchronizeDossierStatus(applicantCode);
+    },
     retention,
     usability: inscripciones.survey,
     warmCatalog: async () => {
