@@ -11,9 +11,17 @@ export type Tx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
  * en local, un pool pequeño. Con `sslCaPath` (RDS) la conexión exige SSL y verifica
  * el certificado del servidor contra el bundle oficial de AWS (equivalente a sslmode=verify-full).
  */
-export function createPrismaClient(databaseUrl: string, maxConnections: number, sslCaPath?: string): PrismaClient {
+export function createPrismaClient(
+  databaseUrl: string,
+  maxConnections: number,
+  sslCaPath?: string,
+  retireConnectionAfterUse = false,
+): PrismaClient {
+  // En la demo, devuelve la conexión física después de cada consulta o transacción,
+  // sin cerrar el pool que comparten las operaciones del cliente durante la invocación.
+  const pool = { max: maxConnections, ...(retireConnectionAfterUse && { maxUses: 1 }) };
   if (!sslCaPath) {
-    return new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl, max: maxConnections }) });
+    return new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl, ...pool }) });
   }
   const url = new URL(databaseUrl);
   const adapter = new PrismaPg({
@@ -22,7 +30,7 @@ export function createPrismaClient(databaseUrl: string, maxConnections: number, 
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: url.pathname.replace(/^\//, '') || 'postgres',
-    max: maxConnections,
+    ...pool,
     ssl: { ca: readFileSync(sslCaPath, 'utf8'), rejectUnauthorized: true, servername: url.hostname },
   });
   return new PrismaClient({ adapter });

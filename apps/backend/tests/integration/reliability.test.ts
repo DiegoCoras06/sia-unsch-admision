@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from '@jest/globals';
-import { movableClock, testApp } from '../helpers.js';
+import { createPrismaClient } from '../../src/shared/db/prisma.js';
+import { movableClock, TEST_URL, testApp } from '../helpers.js';
 
 const clock = movableClock('2026-10-25T10:00:00-05:00');
 const t = testApp(clock);
@@ -46,6 +47,24 @@ const inscription = (documentNumber: string) => ({
 });
 
 describe('Confiabilidad transversal del Sprint 2', () => {
+  it('renueva la conexión de la demo sin perder las operaciones pendientes ni interrumpir una transacción', async () => {
+    const db = createPrismaClient(TEST_URL, 1, undefined, true);
+    try {
+      const [first, transaction, last] = await Promise.all([
+        db.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`,
+        db.$transaction(async (tx) => [
+          await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`,
+          await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`,
+        ]),
+        db.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`,
+      ]);
+      expect(transaction[0]).toEqual(transaction[1]);
+      expect(new Set([first[0]?.pid, transaction[0]?.[0]?.pid, last[0]?.pid]).size).toBe(3);
+    } finally {
+      await db.$disconnect();
+    }
+  });
+
   it('separa liveness, readiness, dependencias y métricas sin datos personales', async () => {
     expect((await t.request.get('/api/v1/health/live').expect(200)).body.data.status).toBe('alive');
     expect((await t.request.get('/api/v1/health/ready').expect(200)).body.data).toMatchObject({

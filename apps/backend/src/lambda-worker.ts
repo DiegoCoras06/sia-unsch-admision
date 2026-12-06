@@ -35,21 +35,17 @@ async function getApplication(): Promise<Application> {
 
 export async function handler(event: { task?: string; applicantCode?: string } | SqsBatchEvent) {
   const application = await getApplication();
-  try {
-    if ('Records' in event)
-      return await processSqsBatch(event, (eventId) => application.outbox.processEvent(eventId), application.logger);
+  if ('Records' in event)
+    return processSqsBatch(event, (eventId) => application.outbox.processEvent(eventId), application.logger);
 
-    if (event.task === 'dossier.reconcile' && event.applicantCode && /^\d{8}$/.test(event.applicantCode)) {
-      return { reconciled: await application.reconcileDemoDossier(event.applicantCode) };
-    }
-
-    const name = (event.task ?? 'outbox.dispatch') as TaskName;
-    const task = tasks[name];
-    if (!task) throw new Error(`Tarea desconocida: ${name}`);
-    const result = await task(application);
-    application.logger.info({ task: name, ...result }, 'tarea completada');
-    return result;
-  } finally {
-    if (process.env['APP_ENV'] === 'demo') await application.db.$disconnect();
+  if (event.task === 'dossier.reconcile' && event.applicantCode && /^\d{8}$/.test(event.applicantCode)) {
+    return { reconciled: await application.reconcileDemoDossier(event.applicantCode) };
   }
+
+  const name = (event.task ?? 'outbox.dispatch') as TaskName;
+  const task = tasks[name];
+  if (!task) throw new Error(`Tarea desconocida: ${name}`);
+  const result = await task(application);
+  application.logger.info({ task: name, ...result }, 'tarea completada');
+  return result;
 }

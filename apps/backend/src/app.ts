@@ -96,6 +96,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
       env.DATABASE_URL,
       env.dbMaxConnections,
       env.DB_SSL_CA ? path.resolve(backendDir, env.DB_SSL_CA) : undefined,
+      env.APP_ENV === 'demo',
     );
   const storage =
     overrides.storage ??
@@ -257,11 +258,13 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
       Number(await configuracion.admin.parameter('retencion.conversaciones_dias')) || env.CHAT_RETENTION_DAYS,
   });
   // Retención de conversaciones (RF-10.11): se aplica al arrancar; el worker la repetirá a diario (ADR-012).
-  setImmediate(() =>
-    asistente.service
-      .purgeExpired()
-      .catch((error: unknown) => logger.warn({ err: error }, 'no se pudo aplicar la retención del asistente')),
-  );
+  if (env.APP_ENV !== 'demo') {
+    setImmediate(() =>
+      asistente.service
+        .purgeExpired()
+        .catch((error: unknown) => logger.warn({ err: error }, 'no se pudo aplicar la retención del asistente')),
+    );
+  }
   logger.info(
     { model: env.OPENROUTER_API_KEY ? env.OPENROUTER_MODEL : null },
     env.OPENROUTER_API_KEY ? 'Asistente: OpenRouter' : 'Asistente: modo básico (sin OPENROUTER_API_KEY)',

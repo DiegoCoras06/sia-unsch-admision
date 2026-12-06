@@ -13,8 +13,7 @@ for (const [format, mime] of Object.entries(fileTypes)) {
 }
 app.get('/health', (_req, res) => res.json({ status: 'ready' }));
 
-const disconnect = jest.fn(async () => undefined);
-jest.unstable_mockModule('../../src/app.js', () => ({ createApplication: () => ({ app, db: { $disconnect: disconnect } }) }));
+jest.unstable_mockModule('../../src/app.js', () => ({ createApplication: () => ({ app }) }));
 jest.unstable_mockModule('../../src/shared/config/env.js', () => ({ loadEnv: () => ({ APP_ENV: 'demo' }) }));
 jest.unstable_mockModule('../../src/shared/config/aws-parameters.js', () => ({ loadAwsParameters: async () => ({}) }));
 const { handler } = await import('../../src/lambda-api.js');
@@ -47,12 +46,5 @@ describe('respuestas Lambda para API Gateway HTTP', () => {
     const result = await invoke('/health');
     expect(result).toMatchObject({ statusCode: 200, isBase64Encoded: false });
     expect(JSON.parse(result.body)).toEqual({ status: 'ready' });
-  });
-
-  it('libera la conexión después de responder cada invocación de la demo', async () => {
-    disconnect.mockClear();
-    await invoke('/health');
-    await invoke('/files/pdf');
-    expect(disconnect).toHaveBeenCalledTimes(2);
   });
 });
