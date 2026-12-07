@@ -64,3 +64,18 @@ Usar `node .\infra\demo\culqi-sandbox-operator.mjs verify` para comprobar las ll
 ## Evidencia de prevalidación
 
 Las llaves locales de prueba pasaron `GET /v2/charges?limit=1` con `HTTP 200` y sin un cargo. El inventario AWS confirmó un endpoint de interfaz SQS y un endpoint S3, sin endpoint Lambda reutilizable. Tras aplicar las políticas acotadas se guardaron las credenciales en el secreto dedicado. La inscripción sintética de prueba se creó desde Angular sin utilizar la identidad reservada para la exposición.
+
+## Validación en AWS del 7 de diciembre de 2026
+
+| Comprobación | Resultado observado |
+| --- | --- |
+| `cdk synth` y `cdk diff --method=template` | Un endpoint Lambda en una zona. Se añadieron la función externa, su rol, la política asociada, un grupo de seguridad y el grupo de logs. La API principal recibió código nuevo y la autorización acotada para invocar Culqi. La plantilla mantuvo la configuración de la función principal. |
+| Pila Api y configuración | `UPDATE_COMPLETE`. La configuración de la Lambda principal coincidió antes y después de CloudFormation. El operador activó después solo el adaptador sandbox. Salud y opciones de inscripción devolvieron `200`. |
+| Inscripción ordinaria de S/ 250,00 | Se creó desde Angular. Culqi Checkout aprobó la tarjeta de prueba, se comprobó el bloqueo `409` del reenvío y la ficha PDF respondió `200`. |
+| Reinscripción de S/ 180,00 | El primer intento se rechazó con la tarjeta oficial de prueba y la orden permaneció pendiente. |
+| ApiPeruDev | Se repitió la consulta autorizada en Angular. El segundo uso de la misma invitación devolvió `403`. El catálogo sintético y la captura manual siguieron disponibles. |
+| Pruebas y CI | 29 pruebas locales de pagos, Culqi y reinscripción. 17 pruebas de CDK. Backend, Frontend y E2E aprobados en GitHub Actions. [CI de `56866e5`](https://github.com/DiegoCoras06/sia-unsch-admision/actions/runs/47753653947) |
+
+Durante la validación, las consultas de estado del recibo y del verificador alcanzaron el límite de uso horario. Se amplió el intervalo en Angular para cubrir el ciclo del Worker con un máximo de seis consultas. Las reglas de limitación de la API permanecen vigentes.
+
+El endpoint quedó disponible en una sola zona con DNS privado general desactivado. Se creó el **7 de diciembre a las 00:07, hora de Lima**. Para mantener siete días de operación, la ventana presupuestada termina el **14 de diciembre a las 00:07**. El endpoint sigue facturando por hora mientras esté aprovisionado. Pasar al simulador detiene las nuevas invocaciones de Culqi, pero no retira PrivateLink.

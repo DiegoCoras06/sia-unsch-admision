@@ -1,6 +1,8 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import type { InscriptionSummaryDto } from '@sia/contracts';
+import { timer } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { dateTime, soles } from '../../core/format';
 import { DossierPanel } from '../expediente/dossier-panel';
@@ -641,36 +643,42 @@ export class InscriptionReceipt {
   readonly documentNumber = input<string | null>(null);
   /** Estado actualizado de la inscripción (tras pagar o tras un cambio del expediente). */
   readonly updated = output<InscriptionSummaryDto>();
-  /** Tras pagar: la inscripción pasa a Apta por evento, en uno o dos segundos (a veces más). */
+  /** La inscripción pasa a Apta cuando se procesa el evento de pago. */
   protected readonly payState = signal<'idle' | 'confirming' | 'slow'>('idle');
   protected readonly money = soles;
   protected readonly when = dateTime;
   private readonly api = inject(ApiService);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly downloading = signal(false);
   protected readonly fichaError = signal<string | null>(null);
   protected readonly downloadingOrden = signal(false);
   protected readonly ordenError = signal<string | null>(null);
 
-  /** Pago aprobado: se consulta el estado hasta que la inscripción quede Apta (unos 15 s como máximo). */
+  /** Espacia las consultas para abarcar el ciclo del Worker y conservar el límite de uso. */
   protected onPaid(): void {
     const doc = this.documentNumber();
-    if (!doc || this.summary().status === 'APTA') return;
+    if (!doc || this.summary().status === 'APTA' || this.payState() === 'confirming') return;
     this.payState.set('confirming');
-    const poll = (left: number) =>
-      setTimeout(
-        () =>
-          this.api.inscriptionStatus(doc, this.summary().applicantCode).subscribe({
-            next: (fresh) => {
-              this.updated.emit(fresh);
-              if (fresh.status === 'APTA') this.payState.set('idle');
-              else if (left > 1) poll(left - 1);
-              else this.payState.set('slow');
-            },
-            error: () => (left > 1 ? poll(left - 1) : this.payState.set('slow')),
-          }),
-        1500,
-      );
-    poll(10);
+    const applicantCode = this.summary().applicantCode;
+    const delays = [1500, 4500, 9000, 15000, 20_000, 25_000];
+    const poll = (index: number) => {
+      const delay = delays[index];
+      if (delay === undefined) {
+        this.payState.set('slow');
+        return;
+      }
+      timer(delay).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+        this.api.inscriptionStatus(doc, applicantCode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: (fresh) => {
+            this.updated.emit(fresh);
+            if (fresh.status === 'APTA') this.payState.set('idle');
+            else poll(index + 1);
+          },
+          error: () => this.payState.set('slow'),
+        });
+      });
+    };
+    poll(0);
   }
 
   /** Cambio del expediente: una sola consulta del estado. */
