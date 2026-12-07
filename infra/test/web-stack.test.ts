@@ -121,6 +121,32 @@ describe('WebStack CloudFront', () => {
     });
   });
 
+  it('envía los recursos de Swagger a la API antes de evaluar extensiones de Angular', () => {
+    const template = synth();
+    const [distribution] = Object.values(template.findResources('AWS::CloudFront::Distribution'));
+    assert(distribution);
+    const config = distribution.Properties.DistributionConfig;
+    const behaviors = config.CacheBehaviors as { PathPattern: string; TargetOriginId: string }[];
+    const patterns = behaviors.map((behavior) => behavior.PathPattern);
+    const docsIndex = patterns.indexOf('/api/docs/*');
+    const apiIndex = patterns.indexOf('/api/*');
+    assert(docsIndex >= 0 && apiIndex > docsIndex);
+    for (const pattern of ['*.js', '*.css']) {
+      const staticIndex = patterns.indexOf(pattern);
+      assert(staticIndex > docsIndex);
+      assert.equal(behaviors[staticIndex]?.TargetOriginId, config.DefaultCacheBehavior.TargetOriginId);
+    }
+    const docs = config.CacheBehaviors[docsIndex];
+    const api = config.CacheBehaviors[apiIndex];
+    assert.equal(docs.TargetOriginId, api.TargetOriginId);
+    assert.notEqual(docs.TargetOriginId, config.DefaultCacheBehavior.TargetOriginId);
+    assert.equal(docs.CachePolicyId, api.CachePolicyId);
+    assert.equal(docs.OriginRequestPolicyId, api.OriginRequestPolicyId);
+    assert.deepEqual(docs.ResponseHeadersPolicyId, api.ResponseHeadersPolicyId);
+    assert.equal(docs.ViewerProtocolPolicy, 'redirect-to-https');
+    assert.deepEqual(docs.AllowedMethods, ['GET', 'HEAD', 'OPTIONS']);
+  });
+
   it('permite incrustar solo los PDF públicos y únicamente desde el mismo origen', () => {
     const template = synth();
     const [pdfPolicy] = Object.keys(

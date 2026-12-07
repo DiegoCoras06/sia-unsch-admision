@@ -33,6 +33,8 @@ La comprobación final usó el portal de CloudFront en contextos nuevos de naveg
 
 Evidencias específicas de las cuatro integraciones. [ApiPeruDev](../../../infra/demo/IDENTIDAD-APIPERU.md) · [Culqi sandbox](../../../infra/demo/CULQI-SANDBOX.md) · [SES sandbox](../../../infra/demo/SES-SANDBOX.md) · [OpenRouter](../../../infra/demo/OPENROUTER.md)
 
+La [validación posterior de Swagger UI en CloudFront](swagger-cloudfront.md) comprueba la carga de los archivos estáticos y la ejecución de una consulta desde la interfaz.
+
 ### Regresión y PostgreSQL temporal
 
 En el cierre, Jest con PostgreSQL 16.14 embebido aprobó **362 de 362 pruebas en 51 suites**. La cobertura V8 fue **92,23 % de líneas y sentencias, 91,81 % de funciones y 79,03 % de ramas**. CDK aprobó sus **18 pruebas**. GitHub Actions aprobó Backend, Frontend y E2E en el commit desplegado. [Ejecución de CI](https://github.com/DiegoCoras06/sia-unsch-admision/actions/runs/47874379250)

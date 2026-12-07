@@ -123,6 +123,7 @@ function writeReport(status, output, error) {
     `- Duración: ${Math.round((endedAt.getTime() - startedAt.getTime()) / 1000)} s`,
     '- Entorno: PostgreSQL 16 embebido aislado + API Express + frontend Angular + navegador headless',
     '- Flujo: DNI → autocompletado → formulario por pasos → foto → programa y tasa → registro → consulta → rechazo de duplicado',
+    '- Swagger: carga de JavaScript y CSS → expansión de operación → consulta de salud desde la interfaz',
     '',
     '## Salida',
     '',
@@ -178,11 +179,19 @@ try {
   );
   await waitFor(webUrl, 'Frontend');
 
-  console.log('Ejecutando flujo E2E de inscripción…');
-  e2eOutput = run(process.execPath, ['scripts/e2e-inscripcion.mjs', '99900021', '.e2e-artifacts/inscripcion', '1440'], {
-    env: { ...serviceEnv, BASE_URL: webUrl },
-  });
+  console.log('Verificando Swagger UI desde el navegador…');
+  e2eOutput = run(process.execPath, ['scripts/e2e-swagger.mjs'], { env: { ...serviceEnv, BASE_URL: webUrl } });
   process.stdout.write(e2eOutput);
+  console.log('Ejecutando flujo E2E de inscripción…');
+  const registrationOutput = run(
+    process.execPath,
+    ['scripts/e2e-inscripcion.mjs', '99900021', '.e2e-artifacts/inscripcion', '1440'],
+    {
+      env: { ...serviceEnv, BASE_URL: webUrl },
+    },
+  );
+  e2eOutput += registrationOutput;
+  process.stdout.write(registrationOutput);
   writeReport('APROBADO', e2eOutput);
 } catch (error) {
   failure = error;
