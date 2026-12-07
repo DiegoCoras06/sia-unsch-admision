@@ -7,7 +7,14 @@ import { movableClock, testApp } from '../helpers.js';
 /** T232 reinscripción, T540 vacantes desde Excel, T542 evidencia de denuncias y T640 adjudicados CEPRE. */
 const clock = movableClock('2026-10-25T10:00:00-05:00');
 const t = testApp(clock);
-afterAll(() => t.db.$disconnect());
+const adminFixture = 'pendientes-admin@sia-unsch.local';
+afterAll(async () => {
+  try {
+    await t.db.userRole.deleteMany({ where: { user: { email: adminFixture }, role: { code: 'ADMIN' } } });
+  } finally {
+    await t.db.$disconnect();
+  }
+});
 beforeEach(() => t.db.rateLimitCounter.deleteMany());
 
 const PASSWORD = 'Pendientes-Seguro-2027';
@@ -115,7 +122,7 @@ const exo: Record<string, string> = {};
 
 describe('Preparación', () => {
   it('personal de Admisión y exonerados aptos con resultado publicado (no admitidos)', async () => {
-    await staff('pendientes-admin@sia-unsch.local', 'ADMIN');
+    await staff(adminFixture, 'ADMIN');
     admin = await tokenOf('pendientes-admin@sia-unsch.local');
     // Exonerados aptos: discapacidad (puede reinscribirse) y traslado interno (no puede, Art. 21).
     for (const [dni, category] of [
