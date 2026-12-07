@@ -10,7 +10,10 @@ const t = testApp(clock);
 const adminFixture = 'pendientes-admin@sia-unsch.local';
 afterAll(async () => {
   try {
-    await t.db.userRole.deleteMany({ where: { user: { email: adminFixture }, role: { code: 'ADMIN' } } });
+    const admin = await t.db.user.findUnique({ where: { email: adminFixture }, select: { id: true } });
+    if (admin) {
+      await t.db.userRole.deleteMany({ where: { userId: admin.id, role: { code: 'ADMIN' } } });
+    }
   } finally {
     await t.db.$disconnect();
   }
