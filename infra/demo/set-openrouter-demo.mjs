@@ -24,10 +24,24 @@ async function update(Variables, RevisionId) {
   for (let i = 0; i < 20; i++) {
     await new Promise(resolve => setTimeout(resolve, 2000));
     const current = await configuration();
-    if (current.LastUpdateStatus === 'Successful') return current;
+    if (current.LastUpdateStatus === 'Successful' && current.State === 'Active') return current;
     if (current.LastUpdateStatus === 'Failed') throw new Error('ACTUALIZACION_NO_APLICADA');
   }
   throw new Error('ACTUALIZACION_PENDIENTE');
+}
+
+async function verify(expected) {
+  let last;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const [ready, suggestions] = await Promise.all(['/health/ready', '/assistant/suggestions'].map(path =>
+      fetch(`${portal}/api/v1${path}`, { signal: AbortSignal.timeout(12_000) }).catch(() => undefined)));
+    const body = suggestions?.ok ? await suggestions.json().catch(() => null) : null;
+    last = { readiness: ready?.status, suggestions: suggestions?.status, aiEnabled: body?.data?.aiEnabled };
+    if (ready?.ok && suggestions?.ok && last.aiEnabled === expected) return last;
+    await new Promise(resolve => setTimeout(resolve, 2500));
+  }
+  console.error(JSON.stringify(last));
+  throw new Error('API_NO_LISTA');
 }
 
 try {
@@ -57,12 +71,8 @@ try {
 
   const applied = await update(next, before.RevisionId);
   try {
-    const [ready, suggestions] = await Promise.all(['/health/ready', '/assistant/suggestions'].map(path =>
-      fetch(`${portal}/api/v1${path}`, { signal: AbortSignal.timeout(18_000) })));
-    if (!ready.ok || !suggestions.ok || (await suggestions.json()).data?.aiEnabled !== (mode === 'enable')) {
-      throw new Error('API_NO_LISTA');
-    }
-    console.log(JSON.stringify({ mode, readiness: ready.status, aiEnabled: mode === 'enable' }));
+    const status = await verify(mode === 'enable');
+    console.log(JSON.stringify({ mode, ...status }));
   } catch (error) {
     await update(original, applied.RevisionId);
     throw error;

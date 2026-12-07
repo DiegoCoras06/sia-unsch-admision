@@ -52,4 +52,20 @@ El cálculo de AWS presupone conservar el endpoint en la ventana ya autorizada, 
 
 ## Evidencia de preparación
 
-El 7 de diciembre de 2026 el adaptador hizo una consulta desde el equipo local con un monto ficticio y obtuvo el valor esperado. OpenRouter informó el modelo `anthropic/claude-haiku-5.5` y un consumo de **US$0,0000211** para esa respuesta. La comprobación valida el proveedor externo y el adaptador. La prueba desde Angular en AWS se realiza tras registrar la llave dedicada y publicar.
+El 7 de diciembre de 2026 el adaptador hizo una consulta desde el equipo local con un monto ficticio y obtuvo el valor esperado. OpenRouter informó el modelo `anthropic/claude-haiku-5.5` y un consumo de **US$0,0000211** para esa respuesta.
+
+## Evidencia en AWS del 7 de diciembre de 2026
+
+| Comprobación | Resultado observado |
+| --- | --- |
+| CloudFormation | `SiaUnsch-demo-Api` en `UPDATE_COMPLETE`. La configuración efectiva de la Lambda principal se conservó durante el despliegue. |
+| Disponibilidad | El portal, la salud de Api, Swagger y OpenAPI respondieron HTTP 200. Las sugerencias del asistente confirmaron `aiEnabled: true`. |
+| Preguntas públicas desde Angular | Tasa de colegio estatal, fechas de inscripción y vacantes de Medicina Humana respondieron con `mode: ia` y una fuente oficial por pregunta. |
+| Consulta personal desde Angular | «¿Cómo va mi inscripción?» respondió con `mode: basico` y orientó al formulario privado de consulta. |
+| Consumo registrado | El contador diario pasó de cero a tres respuestas con IA. El consumo registrado por el asistente fue **US$0,000505** en la ventana de prueba. |
+| Endpoint privado | Disponible en la misma zona, con un permiso separado para cada integración de Culqi, SES y OpenRouter. |
+| Regresión | Identidad sintética HTTP 200, vista previa de identidad real sin invitación HTTP 403, consulta de pago previo HTTP 200 con inscripción `APTA` y Worker conectado por TLS a `sia_unsch_demo`. |
+
+La primera comprobación tras activar OpenRouter revirtió el cambio de configuración. El operador ahora comprueba que la Lambda esté activa y reintenta la verificación de salud y del modo del asistente durante la transición. El segundo intento dejó la función habilitada y permitió completar la prueba de Angular.
+
+La activación de OpenRouter termina el 14 de diciembre de 2026 a las 00:07 de Lima (`05:07 UTC`). El asistente recupera automáticamente el modo básico. Para probarlo antes del cierre, abrir el asistente en el portal y elegir una de las tres preguntas públicas indicadas en la tabla. [Portal SIA-UNSCH](https://d1rbkzu153dwg3.cloudfront.net/)
