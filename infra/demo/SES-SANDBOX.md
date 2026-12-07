@@ -28,7 +28,7 @@ aws iam put-role-policy --role-name cdk-hnb659fds-cfn-exec-role-601068118284-us-
 aws iam create-policy-version --policy-arn arn:aws:iam::601068118284:policy/SIAUNSCHRuntimeBoundary --policy-document file://infra/iam/SIAUNSCHRuntimeBoundary.json --set-as-default --profile $iamProfile
 ```
 
-El [límite de ejecución](../iam/SIAUNSCHRuntimeBoundary.json) acota el envío a la Lambda SES y limita la invocación al Worker por el endpoint existente. IAM admite cinco versiones por política administrada. Si se alcanzó el límite, revisar y retirar una versión histórica que no sea la predeterminada antes de crear la nueva. La [política de mantenimiento](../iam/SIAUNSCHDemoSesMaintenance.json) permite recuperar o actualizar solo la función nueva y su rol. CloudFormation ya tiene permisos para actualizar el endpoint de Culqi sin reemplazarlo.
+El [límite de ejecución](../iam/SIAUNSCHRuntimeBoundary.json) acota el envío a la Lambda SES y limita la invocación al Worker por el endpoint existente. IAM admite cinco versiones por política administrada. Si se alcanzó el límite, revisar y retirar una versión histórica que no sea la predeterminada antes de crear la nueva. La [política de mantenimiento](../iam/SIAUNSCHDemoSesMaintenance.json) permite recuperar o actualizar la función nueva y su rol. El controlador de CloudFormation también reconcilia etiquetas al actualizar la política del endpoint. Los permisos `ec2:CreateTags` y `ec2:DeleteTags` se limitan al endpoint de Culqi existente.
 
 ## Despliegue y prueba controlada
 
@@ -36,6 +36,8 @@ El [límite de ejecución](../iam/SIAUNSCHRuntimeBoundary.json) acota el envío 
 2. En Api, configurar `SesSandboxSender` con la dirección verificada y `SesSandboxUntil` con una fecha UTC que quede dentro de la ventana aprobada del endpoint. Mantener el valor anterior de `IdentityPreviewOrigin`. Desplegar Api antes de Worker. Comparar en memoria las configuraciones efectivas antes y después de CloudFormation. Si hubo deriva durante un error o reversión, restaurar la configuración cifrada y comprobar salud antes de activar SES.
 3. Ejecutar `node .\infra\demo\set-ses-sandbox.mjs enable`. El comando cambia únicamente tres variables del Worker y comprueba que siga conectado con TLS a `sia_unsch_demo`. `node .\infra\demo\set-ses-sandbox.mjs disable` devuelve los correos de demostración al modo anterior.
 4. Desde **Crear cuenta**, usar el DNI `99900050` y la dirección sintética `activacion-99900050@example.invalid`. Leer el código con el buzón privado y completar la activación en Angular. Revisar las aceptaciones del simulador para activación y notificación sin registrar cuerpos ni códigos. La entrega a un buzón real requiere un destinatario verificado y expresamente autorizado.
+
+Si Api queda en `UPDATE_ROLLBACK_FAILED` por el permiso de etiquetas, corregir primero la política de mantenimiento. Continuar la reversión sin omitir recursos. Verificar el estado `UPDATE_ROLLBACK_COMPLETE`, la salud de Api y el permiso original de Culqi en el endpoint antes de volver a ejecutar el diff y publicar. [Recuperación de CloudFormation](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-continueupdaterollback.html)
 
 ## Costo y estado
 

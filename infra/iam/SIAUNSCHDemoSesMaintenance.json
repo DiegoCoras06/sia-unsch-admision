@@ -10,6 +10,12 @@
       "Effect": "Allow",
       "Action": ["iam:DeleteRole", "iam:DeleteRolePolicy"],
       "Resource": "arn:aws:iam::601068118284:role/SiaUnsch-demo-Api-SesSandboxRole"
+    },
+    {
+      "Sid": "ReconcileTagsOnTheExistingDemoEndpoint",
+      "Effect": "Allow",
+      "Action": ["ec2:CreateTags", "ec2:DeleteTags"],
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:vpc-endpoint/vpce-00a8c513a42b39e78"
     }
   ]
 }
