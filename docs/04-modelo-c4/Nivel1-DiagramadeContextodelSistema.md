@@ -25,58 +25,23 @@ Este diagrama representa la vista general del sistema, sin mostrar su arquitectu
 ### Diagrama de contexto del Sistema Integral de Gestión del Proceso de Admisión – UNSCH
 
 ```mermaid
-flowchart TB
-    P["Postulante<br/>Registra su postulación, paga y consulta resultados"]
-
-    PA["Personal de Admisión<br/>Gestiona convocatorias e inscripciones"]
-
-    ADM["Administrador<br/>Administra usuarios, roles y configuración"]
-
-    ED["Evaluador Documental<br/>Revisa y valida expedientes"]
-
-    TE["Responsable de Tesorería<br/>Verifica y concilia pagos"]
-
-    CE["Coordinador de Exámenes<br/>Programa exámenes y asigna aulas"]
-
-    RR["Responsable de Resultados<br/>Procesa y publica resultados"]
-
-    SO["Personal de Soporte<br/>Atiende consultas e incidencias"]
-
-    SISTEMA["Sistema Integral de Gestión<br/>del Proceso de Admisión – UNSCH<br/><br/>Gestiona inscripciones, pagos, expedientes,<br/>exámenes, resultados y atención mediante IA"]
-
-    RENIEC["RENIEC<br/>Servicio externo de validación de identidad"]
-
-    PAGOS["Pasarela de Pagos<br/>Servicio externo de procesamiento de pagos"]
-
-    IA["OpenRouter API<br/>Servicio externo de inteligencia artificial"]
-
-    CORREO["Servicio de Correo<br/>Envío de notificaciones"]
-
-    SMS["Servicio SMS<br/>Opcional, no implementado"]
-
-    P -->|"Realiza inscripción y consultas"| SISTEMA
-    PA -->|"Gestiona procesos de admisión"| SISTEMA
-    ADM -->|"Administra y configura"| SISTEMA
-    ED -->|"Evalúa expedientes"| SISTEMA
-    TE -->|"Verifica pagos"| SISTEMA
-    CE -->|"Organiza exámenes"| SISTEMA
-    RR -->|"Gestiona resultados"| SISTEMA
-    SO -->|"Resuelve incidencias"| SISTEMA
-
-    SISTEMA -->|"Valida identidad"| RENIEC
-    SISTEMA -->|"Solicita y verifica pagos"| PAGOS
-    SISTEMA -->|"Solicita respuestas de IA"| IA
-    SISTEMA -->|"Envía notificaciones"| CORREO
-    SISTEMA -.->|"Envía avisos opcionales"| SMS
-
-    classDef usuario fill:#244478,color:#ffffff,stroke:#19345f
-    classDef sistema fill:#2563eb,color:#ffffff,stroke:#1d4ed8,stroke-width:3px
-    classDef externo fill:#929292,color:#ffffff,stroke:#666666
-
-    class P,PA,ADM,ED,TE,CE,RR,SO usuario
-    class SISTEMA sistema
-    class RENIEC,PAGOS,IA,CORREO,SMS externo
+flowchart LR
+    P["Postulante<br/>Inscripción, pagos y resultados"]
+    S["Personal autorizado<br/>Nueve roles con MFA"]
+    A["SIA-UNSCH<br/>Sistema académico de admisión"]
+    I["ApiPeru.dev<br/>Vista previa con invitación"]
+    C["Culqi sandbox<br/>Pagos de prueba"]
+    E["Simulador de Amazon SES<br/>Activación y avisos sintéticos"]
+    O["OpenRouter<br/>Preguntas públicas admitidas"]
+    P -->|Usa el portal HTTPS| A
+    S -->|Gestiona y audita el proceso| A
+    A --> I
+    A --> C
+    A --> E
+    A --> O
 ```
+
+La vista corresponde a la demo operativa en AWS del 7 de diciembre de 2026. El detalle de red, los límites y los flujos aparecen en [Despliegue y secuencias](despliegue-y-secuencias-aws.md).
 
 **Descripción:** El Sistema Integral de Gestión del Proceso de Admisión – UNSCH centraliza los procesos de admisión universitaria y permite la interacción de postulantes y personal autorizado con servicios externos de validación de identidad, pagos, inteligencia artificial y notificaciones.
 
@@ -102,11 +67,10 @@ flowchart TB
 | **Sistema**                                                     | **Tipo**                 | **Responsabilidad**                                                                                                                                                         | **Quién lo construye o administra**                                                       |
 | --------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | **Sistema Integral de Gestión del Proceso de Admisión – UNSCH** | Sistema en alcance       | Gestionar convocatorias, postulantes, inscripciones ordinarias y de exonerados, pagos, expedientes, exámenes, resultados, reportes y atención mediante chatbot inteligente. | Equipo de desarrollo del proyecto.                                                        |
-| **RENIEC**                                                      | Sistema externo          | Validar los datos de identidad de los postulantes mediante servicios autorizados.                                                                                           | Registro Nacional de Identificación y Estado Civil; se consulta por medio de apiperu.dev. |
+| **ApiPeru.dev** | Sistema externo | Vista previa de datos de identidad del titular con invitación y consentimiento. | Proveedor de la API. |
 | **Pasarela de Pagos**                                           | Sistema externo          | Procesar pagos de inscripción y proporcionar información sobre su estado.                                                                                                   | Culqi (tarjeta y Yape), en ambiente de pruebas.                                           |
 | **OpenRouter API**                                              | Sistema externo          | Proporcionar acceso a modelos de inteligencia artificial para responder consultas del chatbot.                                                                              | OpenRouter.                                                                               |
-| **Servicio de Correo Electrónico**                              | Sistema externo          | Enviar confirmaciones, observaciones y notificaciones a los postulantes.                                                                                                    | Amazon SES (región us-east-2).                                                            |
-| **Servicio SMS**                                                | Sistema externo opcional | Enviar avisos y recordatorios mediante mensajes de texto.                                                                                                                   | No implementado; los avisos llegan por correo.                                            |
+| **Servicio de correo** | Sistema externo | Validar transporte de activaciones y avisos sintéticos. | Simulador de Amazon SES en us-east-2. |
 
 ---
 
@@ -122,13 +86,12 @@ flowchart TB
 | Coordinador de Exámenes   | Sistema de Admisión UNSCH | Programa evaluaciones y asigna sedes y aulas.                                 | —                                            |
 | Responsable de Resultados | Sistema de Admisión UNSCH | Procesa, valida y publica resultados.                                         | —                                            |
 | Personal de Soporte       | Sistema de Admisión UNSCH | Atiende consultas e incidencias.                                              | —                                            |
-| Sistema de Admisión UNSCH | RENIEC                    | Solicita validación de identidad de postulantes.                              | HTTPS / API autorizada                       |
+| Sistema de Admisión UNSCH | ApiPeru.dev | Realiza una consulta autorizada de vista previa. | HTTPS / API |
 | Sistema de Admisión UNSCH | Pasarela de Pagos         | Solicita operaciones de pago y verifica confirmaciones.                       | HTTPS / REST                                 |
 | Sistema de Admisión UNSCH | OpenRouter API            | Envía consultas autorizadas y recibe respuestas de inteligencia artificial.   | HTTPS / REST                                 |
 | Sistema de Admisión UNSCH | Servicio de Correo        | Solicita el envío de confirmaciones y notificaciones.                         | HTTPS / API o protocolo seguro del proveedor |
-| Sistema de Admisión UNSCH | Servicio SMS              | Solicita el envío de notificaciones opcionales.                               | HTTPS / API                                  |
 
-> En el nivel 1 no se especifica el protocolo de comunicación entre las personas y el sistema. Los detalles de HTTPS, API Gateway, AWS Lambda y demás tecnologías se describirán en el diagrama de contenedores del nivel 2.
+> El nivel 2 detalla la comunicación y los servicios AWS.
 
 ---
 
@@ -156,7 +119,6 @@ flowchart TB
 | **Acceso a RENIEC**           | Confirmar los requisitos institucionales, credenciales y servicios disponibles para validar el DNI de los postulantes. | ✅ apiperu.dev con token; simulador para desarrollo                                                     |
 | **Proveedor de pagos**        | Seleccionar la pasarela de pagos y definir los métodos de pago, confirmaciones y conciliación.                         | ✅ Culqi para tarjeta y Yape (ADR-024), en ambiente de pruebas                                          |
 | **Servicio de correo**        | Definir el proveedor encargado de enviar confirmaciones y notificaciones.                                              | ✅ Amazon SES                                                                                           |
-| **Servicio SMS**              | Determinar si se implementarán notificaciones mediante mensajes de texto.                                              | No se implementa por ahora (opcional, RC16)                                                             |
 | **Modelo de IA**              | Seleccionar el modelo disponible mediante OpenRouter API y establecer sus límites de uso.                              | ✅ Modelo configurable (`OPENROUTER_MODEL`), presupuesto diario y modo básico sin clave (ADR-017)       |
 | **Política de privacidad**    | Definir qué información puede enviarse al chatbot y a los servicios externos.                                          | ✅ Datos mínimos con pase firmado; consentimiento en la inscripción y anonimización por retención       |
 | **Roles y permisos**          | Validar con el área de admisión las responsabilidades de cada usuario administrativo.                                  | ✅ 9 roles definidos en el panel (ADR-018); pendiente la validación formal con la Dirección de Admisión |

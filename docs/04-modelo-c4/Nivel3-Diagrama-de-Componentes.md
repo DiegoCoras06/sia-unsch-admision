@@ -31,58 +31,33 @@ El backend está diseñado como un **Monolito Modular por Capas**, organizado in
 
 ```mermaid
 flowchart TB
-    WEB["Aplicación Web Angular"]
-    API["Amazon API Gateway<br/>HTTPS / REST"]
-
-    subgraph BACKEND["Backend API REST - AWS Lambda<br/>Monolito Modular por Capas"]
-        direction TB
-
-        CTRL["Capa de interfaces<br/>Controladores REST y autenticación"]
-
-        APP["Capa de aplicación<br/>Casos de uso"]
-
-        subgraph MODULOS["Capa de dominio - Módulos funcionales"]
-            direction LR
-            M1["Gestión de Admisión<br/>Convocatorias, Usuarios,<br/>Inscripciones y Pagos"]
-            M2["Gestión Académica<br/>Expedientes, Exámenes,<br/>Sedes, Aulas y Resultados"]
-            M3["Servicios de Soporte<br/>Chatbot IA, Notificaciones,<br/>Reportes, Seguridad y Configuración"]
-        end
-
-        INFRA["Capa de infraestructura<br/>Repositorios y adaptadores"]
-
-        CTRL --> APP
-        APP --> M1
-        APP --> M2
-        APP --> M3
-        APP --> INFRA
+    HTTP["Capas de presentación<br/>Rutas REST y middleware"]
+    subgraph MOD["Monolito modular · límites por módulo"]
+        PUB["Configuración y convocatorias"]
+        U["Usuarios y seguridad"]
+        IN["Inscripciones e integridad de cupos"]
+        PA["Pagos y conciliación"]
+        EX["Expedientes"]
+        EXAM["Exámenes, aulas y asistencia"]
+        RES["Resultados y publicación"]
+        N["Notificaciones"]
+        AS["Asistente"]
+        R["Reportes"]
     end
-
-    subgraph AWS["Servicios AWS"]
-        DB[("Amazon RDS PostgreSQL")]
-        S3["Amazon S3"]
-        OUTBOX["Amazon SQS<br/>(con outbox en PostgreSQL)"]
-    end
-
-    EXT["Servicios externos<br/>RENIEC (apiperu), Culqi,<br/>OpenRouter y Amazon SES"]
-
-    WEB -->|"HTTPS / JSON"| API
-    API -->|"Invoca AWS Lambda"| CTRL
-
-    INFRA --> DB
-    INFRA --> S3
-    INFRA --> OUTBOX
-    INFRA --> EXT
-
-    classDef principal fill:#2563eb,color:#ffffff,stroke:#1d4ed8
-    classDef modulo fill:#bfdbfe,color:#1e3a8a,stroke:#3b82f6
-    classDef infraestructura fill:#ddd6fe,color:#4c1d95,stroke:#7c3aed
-    classDef externo fill:#e5e7eb,color:#111827,stroke:#6b7280
-
-    class WEB,API,CTRL,APP principal
-    class M1,M2,M3 modulo
-    class INFRA infraestructura
-    class DB,S3,OUTBOX,EXT externo
+    CASOS["Aplicación<br/>Casos de uso y puertos"]
+    DOMINIO["Dominio<br/>Reglas y entidades"]
+    ADAPT["Infraestructura<br/>Prisma, S3 y adaptadores de proveedores"]
+    OUT[("PostgreSQL<br/>Módulos, shared y outbox")]
+    W["Worker<br/>Despacho y consumo SQS"]
+    HTTP --> MOD
+    MOD --> CASOS
+    CASOS --> DOMINIO
+    ADAPT -.->|Implementa los puertos| CASOS
+    ADAPT --> OUT
+    W --> OUT
 ```
+
+La vista corresponde a la demo operativa en AWS del 7 de diciembre de 2026. El detalle de red, los límites y los flujos aparecen en [Despliegue y secuencias](despliegue-y-secuencias-aws.md).
 
 **Descripción:** El backend está organizado en 12 módulos funcionales que se ejecutan dentro de una única aplicación AWS Lambda. Los módulos se comunican mediante interfaces públicas (`index.ts`) y eventos, y utilizan adaptadores para acceder a los servicios externos. En el código, cada módulo ocupa una carpeta y la persistencia se hace con Prisma (repositorio formal solo en Convocatorias).
 
@@ -145,7 +120,7 @@ flowchart TB
 | Pagos, Expedientes, Inscripciones | Bandeja de eventos y Amazon SQS | Publican eventos (`PagoConfirmado`, `ExpedienteDictaminado`…) que otros módulos escuchan.                                                     | SQL / TLS y AWS SDK    | Observador                          |
 | Expedientes                       | Amazon S3                       | Almacena y recupera documentos de postulantes.                                                                                                | AWS SDK / HTTPS        | Repositorio de archivos / Adaptador |
 | Inscripciones                     | Amazon S3                       | Guarda y recupera fichas y documentos generados.                                                                                              | AWS SDK / HTTPS        | Adaptador                           |
-| Backend API REST                  | Grafana Cloud                   | Envía logs, trazas y métricas con OpenTelemetry (al desplegar).                                                                               | OTLP / HTTPS           | Observabilidad                      |
+| Api y Worker | CloudWatch | Registran eventos operativos con retención definida para la demo. | AWS SDK / servicio de Lambda | Observabilidad |
 
 ---
 

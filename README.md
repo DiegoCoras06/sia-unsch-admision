@@ -113,18 +113,17 @@ GitHub Actions ejecuta las validaciones en `push` y `pull_request` a `main`. El 
 
 | Validación                                                                    | Resultado documentado                                                                                                                                         |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Jest y cobertura](calidad/resultados/2026-11-27-cobertura-jest.md)           | **342 pruebas aprobadas en 46 suites**. 92,24 % de líneas, 91,49 % de funciones y 79,10 % de ramas.                                                           |
+| [Jest y cobertura del cierre](calidad/resultados/aws-demo-2026-12/README.md#regresión-y-postgresql-temporal) | **362 pruebas aprobadas en 51 suites**. 92,23 % de líneas, 91,81 % de funciones y 79,03 % de ramas. |
 | [E2E de inscripción](calidad/resultados/2026-11-26-e2e.md)                    | Registro desde Angular, consulta con DNI y código y rechazo de una inscripción duplicada.                                                                     |
 | [Postman con Newman](calidad/resultados/2026-11-20-postman-solo-lectura.txt)  | 70 comprobaciones aprobadas en 22 peticiones de solo lectura.                                                                                                 |
-| [k6 con caché de contenidos](calidad/resultados/2026-11-20-k6-carga-2000.txt) | **2 000 usuarios virtuales** en el último escalón, p95 de **589 ms** y **0 % de errores**.                                                                    |
-| [k6 sin caché de contenidos](calidad/resultados/2026-11-26-k6-sin-cache.md)   | **2 000 usuarios virtuales** en el último escalón, p95 de **1 682 ms** y **0 % de errores**. TTL de catálogo y contenido en cero, con _single-flight_ activo. |
+| [Carga k6 comparada](calidad/resultados/2026-12-03-k6-carga-2000-local-comparativo.md) | **2 000 usuarios virtuales en local**, p95 de meseta de **975 ms sin caché de contenidos** y **440 ms con caché**. Ambas variantes aprobaron los umbrales. |
 | [Confiabilidad local](calidad/resultados/2026-11-25-confiabilidad-local.md)   | Pruebas de circuit breaker, reintentos de la outbox, idempotencia y health checks.                                                                            |
 
-Las pruebas de k6 se ejecutaron sobre rutas públicas de lectura, con la API en el equipo de pruebas y PostgreSQL en Amazon RDS.
+La última comparación se ejecutó contra la API y PostgreSQL locales en rutas públicas de lectura. Las mediciones anteriores con RDS están enlazadas desde esa evidencia.
 
 ## Entrega académica
 
 - **Sprint 2.** La entrega incluye la primera versión funcional, el contrato REST, las pruebas automatizadas y la evidencia de calidad. SQS cuenta con una prueba controlada de publicación en la cola existente. [Matriz de entrega](docs/avance/entrega-sprint-2.md) · [Evidencia de SQS](calidad/integracion-sqs.md).
-- **Sprint 3.** Quedan pendientes el despliegue del portal y la API, la configuración de dominio y HTTPS, la validación de Lambda con SQS y su DLQ en AWS y la prueba de restauración de RDS. CDK ya prepara CloudFront, S3 privado con OAC y el Worker. [Guía de CloudFront](docs/aws-cloudfront.md) · [Infraestructura](infra/README.md).
+- **Sprint 3.** El portal HTTPS de CloudFront, Api, Worker y la cola de demo con DLQ se verificaron en AWS. La demostración usa una base aislada en el RDS existente y cuatro integraciones externas con alcance académico. [Portal](https://d1rbkzu153dwg3.cloudfront.net/) · [Evidencia AWS](calidad/resultados/aws-demo-2026-12/README.md) · [Ventanas y cierre operativo](calidad/DEMO-ACADEMICA-AWS.md).
 
-[Informe final](docs/entrega-final/informe-final.md) · [Matriz de criterios](docs/entrega-final/matriz-criterios.md) · [Trazabilidad de requisitos](docs/trazabilidad-requisitos.md) · [Presentación](docs/Expo.pdf)
+[Informe final](docs/entrega-final/informe-final.md) · [Matriz de criterios](docs/entrega-final/matriz-criterios.md) · [Trazabilidad de los módulos](docs/entrega-final/matriz-trazabilidad.md) · [Guía de exposición](docs/entrega-final/presentacion-y-defensa.md)

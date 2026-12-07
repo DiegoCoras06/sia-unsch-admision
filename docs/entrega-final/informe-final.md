@@ -1,7 +1,6 @@
 # Informe final — Sistema Integral de Admisión UNSCH
 
-> Documento consolidado para la evaluación. Antes de entregar, completar únicamente los datos de portada y la evidencia
-> del despliegue indicada como pendiente.
+> Cierre académico del 7 de diciembre de 2026, hora de Lima. El portal HTTPS está desplegado y se verificó en AWS. Los datos de portada corresponden al equipo.
 
 ## Datos generales
 
@@ -12,7 +11,8 @@
 | Arquitectura     | Monolito modular con Clean Architecture por módulo                                   |
 | Frontend         | Angular 22                                                                           |
 | Backend          | Node.js 22, Express 5 y TypeScript                                                   |
-| Base de datos    | PostgreSQL 16 en Amazon RDS; PostgreSQL embebido para pruebas aisladas               |
+| Base de datos    | Amazon RDS PostgreSQL 18.3 en la demo y PostgreSQL 16.14 embebido en las pruebas |
+| Portal académico | [SIA-UNSCH en CloudFront](https://d1rbkzu153dwg3.cloudfront.net/) |
 | Integrantes      | **Completar nombres**                                                                |
 | Curso y docente  | **Completar**                                                                        |
 | Fecha de entrega | **Completar**                                                                        |
@@ -28,9 +28,7 @@ los límites mediante Clean Architecture y pruebas automáticas. El portal públ
 API REST documentada con OpenAPI. PostgreSQL separa los módulos en esquemas y aplica restricciones únicas, transacciones,
 índices y una bandeja de eventos transaccional.
 
-La calidad se verificó con 342 pruebas Jest, pruebas E2E por navegador, accesibilidad automática, Lighthouse, Postman y
-k6 hasta 2000 usuarios concurrentes. La última suite completa aprobó 342 de 342 pruebas y alcanzó 92,24 % de cobertura
-de líneas. La carga local obtuvo p95 de 589 ms y 0 % de errores con 2000 usuarios.
+La suite final aprobó **362 de 362 pruebas Jest** con **92,23 % de líneas cubiertas**. En Angular sobre AWS se comprobó el acceso con MFA de los nueve roles, una ficha PDF de una inscripción pagada, un aula publicada y un puntaje visible. ApiPeruDev, Culqi sandbox, SES sandbox y OpenRouter conservan sus pruebas funcionales en AWS. Las pruebas de carga hasta 2 000 usuarios corresponden a la API local. [Evidencia de cierre](../../calidad/resultados/aws-demo-2026-12/README.md)
 
 ## 2. Problema y requerimientos
 
@@ -48,9 +46,7 @@ La arquitectura de alto nivel contiene una SPA Angular, API Express, PostgreSQL,
 integraciones de identidad, pagos y correo, y un worker de eventos. El modelo C4 está documentado desde contexto hasta
 código en `docs/04-modelo-c4/`.
 
-La arquitectura de bajo nivel divide cada módulo en `domain`, `application`, `infrastructure` y `presentation`. Las
-decisiones están justificadas en 24 ADR. Las pruebas `limites-modulos.test.ts` impiden que la aplicación importe Prisma,
-presentación o infraestructura y que un módulo use directamente el interior de otro.
+La arquitectura de bajo nivel organiza las responsabilidades de presentación, aplicación, dominio e infraestructura dentro de los módulos. Las pruebas de fronteras vigilan que las dependencias de aplicación no lleguen directamente a Prisma, presentación o infraestructura y que los módulos conversen por sus entradas públicas. Los puntos de entrada Lambda componen los adaptadores. [Prueba de fronteras](../../apps/backend/tests/unit/arquitectura/limites-modulos.test.ts) · [Despliegue y secuencias](../04-modelo-c4/despliegue-y-secuencias-aws.md)
 
 ## 4. Desarrollo basado en SDD
 
@@ -58,14 +54,11 @@ Las carpetas `specs/001` a `specs/010` contienen requisitos, escenarios de acept
 portal, cuentas, inscripción ordinaria, exonerados, pagos, examen, resultados, panel, asistente y notificaciones. Los
 contratos REST se consolidan en OpenAPI y Swagger, disponible en `/api/docs`.
 
-La trazabilidad conecta requisito → especificación → tarea → implementación → prueba. Así se demuestra que las
-funcionalidades se desarrollaron desde criterios verificables.
+La trazabilidad conecta requisito, especificación, tarea, implementación y prueba. La matriz de cierre añade la evidencia observable en AWS y el alcance de cada comprobación. [Matriz de trazabilidad](matriz-trazabilidad.md)
 
 ## 5. Implementación
 
-El código se organiza como workspace npm: `apps/frontend`, `apps/backend`, `packages/contracts`, `specs`, `calidad` y
-`docs`. Se aplican SOLID, repositorio, adaptador, unidad de trabajo, fachada, observador mediante outbox, decorador de
-caché, proxy de invalidación, circuit breaker e idempotencia.
+El workspace npm integra Angular, Express, Prisma, contratos TypeScript, CDK y las pruebas. Los puertos desacoplan la aplicación de los proveedores. Se aplican transacciones y Transactional Outbox a pagos y notificaciones, reserva idempotente de órdenes, consumo idempotente en SQS, caché TTL con SWR y single-flight, y circuit breaker con respuesta por reglas en el asistente. [Decisiones arquitectónicas](../adr/README.md) · [Patrones](../03-diseño-de-software/patrones-diseño.md)
 
 ## 6. Base de datos y caché
 
@@ -83,11 +76,11 @@ dashboard. Las rutas públicas incluyen `Cache-Control` para CDN; los datos pers
 
 | Tipo                    | Herramienta                            | Resultado                                                    |
 | ----------------------- | -------------------------------------- | ------------------------------------------------------------ |
-| Unitarias e integración | Jest + Supertest + PostgreSQL temporal | 342/342 aprobadas                                            |
-| Cobertura               | V8/Jest                                | 92,24 % líneas; 91,49 % funciones; 79,10 % ramas             |
-| E2E                     | Playwright + Edge                      | Inscripción completa aprobada y automatizada en CI           |
+| Unitarias e integración | Jest + Supertest + PostgreSQL temporal | 362/362 aprobadas en 51 suites                               |
+| Cobertura               | V8/Jest                                | 92,23 % líneas y sentencias, 91,81 % funciones y 79,03 % ramas |
+| E2E                     | Playwright + Edge                      | CI aprobado y verificación final de AWS desde Angular        |
 | Contrato REST           | Jest + OpenAPI                         | Todas las rutas documentadas                                 |
-| Carga                   | k6                                     | 2000 VU, p95 589 ms, 0 % errores                             |
+| Carga                   | k6                                     | Meseta local de 2 000 VU, p95 de 975 ms sin caché de contenidos y 440 ms con caché |
 | API                     | Postman/Newman                         | 70/70 comprobaciones de lectura aprobadas                    |
 | Accesibilidad           | axe-core y Playwright                  | 44 combinaciones, 0 violaciones y 0 overflow                 |
 | Experiencia             | Lighthouse                             | Rendimiento 96, accesibilidad 100, CLS 0,003                 |
@@ -97,9 +90,7 @@ Las evidencias están en `calidad/resultados/`. Las capturas E2E y la cobertura 
 
 ## 8. Escalabilidad
 
-El frontend aplica división por rutas, carga diferida, presupuestos de bundle y service worker. El backend reduce presión
-sobre PostgreSQL con caché, cabeceras para CDN, pool acotado, idempotencia, outbox y procesamiento asíncrono. La capacidad
-definitiva debe repetirse en AWS observando conexiones, CPU, IOPS, bloqueos y latencia.
+El frontend aplica carga diferida, presupuestos de bundle y service worker. El backend reduce presión sobre PostgreSQL con caché, cabeceras para CDN, pool acotado y procesamiento asíncrono. La demo reserva tres ejecuciones para Api y dos para Worker. Cada entorno usa una conexión TLS a la base lógica `sia_unsch_demo`. Para dimensionar un entorno productivo hacen falta mediciones independientes de latencia, conexiones, bloqueos, CPU e IOPS. [Comparativa de carga local](../../calidad/resultados/2026-12-03-k6-carga-2000-local-comparativo.md)
 
 ## 9. CI/CD y repositorio
 
@@ -107,24 +98,27 @@ GitHub Actions ejecuta lint, tipos, compilación de contratos, backend Lambda y 
 El código, esquema Prisma, migraciones y semillas seguras están en GitHub; credenciales, `.env` y datos reales están
 excluidos.
 
-**Pendiente de Sprint 3:** activar CD hacia AWS después de crear la infraestructura y configurar OIDC/secretos. No se
-deben guardar claves AWS permanentes en GitHub.
+El CI del commit desplegado aprobó Backend, Frontend y E2E. El despliegue se realizó con CDK y el rol de ejecución autorizado. El pipeline automatiza compilación y pruebas. La entrega automática a AWS con OIDC queda pendiente si la evaluación exige CD. [GitHub Actions](https://github.com/DiegoCoras06/sia-unsch-admision/actions/runs/47874379250)
 
 ## 10. Despliegue, dominio, DNS y CDN
 
-ADR-009 propone S3 + CloudFront, API Gateway + Lambda, Lambda worker, SQS y RDS. ADR-020 define la caché de CloudFront.
-La pila web CDK ya prepara S3 privado, OAC, CloudFront, `/api/*`, HTTPS y caché selectiva, con pruebas y síntesis local;
-no se ha desplegado. Antes de la entrega definitiva se deben anexar URL HTTPS, registros DNS, distribución CDN, health
-check desplegado, k6 contra AWS y una ejecución del pipeline CD. El detalle está en `docs/aws-cloudfront.md`.
+CloudFormation confirma las pilas Api, Web y Worker en `UPDATE_COMPLETE`. Angular se sirve desde S3 privado por OAC y usa el nombre HTTPS gestionado por CloudFront. API Gateway HTTP enruta el tráfico a Lambda. El Worker procesa la outbox por SQS Standard con DLQ y fallos parciales. Dos endpoints Interface y un endpoint Gateway de S3 aíslan las llamadas privadas. Las cuatro integraciones externas operan en el alcance académico documentado. [Portal](https://d1rbkzu153dwg3.cloudfront.net/) · [Swagger](https://d1rbkzu153dwg3.cloudfront.net/api/docs/) · [Vista efectiva de AWS](../04-modelo-c4/despliegue-y-secuencias-aws.md)
+
+### Alcance académico y producción
+
+| Aspecto | Demo académica | Producción institucional |
+| --- | --- | --- |
+| Datos e identidad | Base lógica `sia_unsch_demo`, catálogo sintético e invitaciones de un uso para vistas previas | Entorno y datos segregados, autorización y verificación de identidad institucional |
+| Pagos y correo | Culqi sandbox, SES con simulador y código privado de activación | Credenciales productivas, conciliación operativa y SES con remitentes y destinatarios aprobados |
+| IA | Tres preguntas públicas con tope de gasto y seguimiento personal por reglas | Política de tratamiento de datos, monitoreo de calidad y límites dimensionados |
+| Red y continuidad | RDS existente, endpoints de una zona para la demo y concurrencia limitada | Subredes privadas para RDS, redundancia según los objetivos de recuperación, observabilidad, backups comprobados y pruebas de capacidad |
+| Entrega y costo | CI automático, publicación autorizada con CDK y ventana de demostración | CD con OIDC, control de cambios, alertas de presupuesto, rotación y disponibilidad acordada |
 
 ## 11. Conclusiones
 
-La solución respeta sus decisiones arquitectónicas y separa las reglas de frameworks y servicios externos. Las pruebas
-demuestran funcionamiento, integridad, confiabilidad y capacidad local. La caché eliminó el cuello de botella principal:
-antes aparecía 25 % de errores con 500 usuarios; después soportó 2000 usuarios con 0 % de errores.
+**SIA-UNSCH está listo para la exposición dentro de la ventana de demostración.** Se conservaron los casos reservados. El calendario de inscripción y el buzón vencen el 12 de diciembre a las 23:56 de Lima. SES y OpenRouter se deshabilitan el 14 de diciembre a las 00:07 de Lima. Para una fecha posterior corresponde verificar el calendario y la vigencia de las integraciones antes de presentar.
 
-El riesgo restante es operacional: falta desplegar, configurar DNS/CDN y repetir las pruebas desde AWS. Esta etapa se
-mantiene aislada para evitar secretos en GitHub y costos sin aprobación.
+El informe distingue la capacidad local medida con k6, las evidencias funcionales AWS, los costos estimados y el importe facturado pendiente de confirmación. El retiro queda para después de la evaluación con autorización del propietario. [Ventanas, costos y retiro](../../calidad/DEMO-ACADEMICA-AWS.md)
 
 ## 12. Anexos
 

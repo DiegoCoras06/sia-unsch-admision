@@ -66,30 +66,42 @@ Las [evidencias de la ventana](resultados/aws-demo-2026-12/README.md) incluyen c
 | Usuarios | Se completaron alta, activación e ingreso del postulante `99900039` con el buzón privado. | Angular y objeto cifrado de S3 |
 | Seguridad | Se comprobaron los nueve roles con MFA, el `403` de Auditor en gestión de usuarios y el aislamiento de documentos del postulante. Soporte atendió un caso sintético. | Paneles y controles de API de la auditoría |
 | Inscripciones | El flujo ordinario admitió registro, consulta y PDF privado. La reinscripción creó un nuevo código por S/ 180,00 y quedó otro exonerado elegible. | Angular y comprobaciones de S3 |
-| Pagos | Los dos exonerados completaron el pago simulado desde Angular y quedaron aptos. La auditoría registró un `409` ante el cobro repetido y una ficha PDF válida. | Angular, comprobantes simulados y confirmación del Worker |
+| Pagos | Los dos exonerados completaron el pago simulado inicial. En la fase Culqi sandbox se comprobaron aprobación, rechazo, reinscripción pagada e idempotencia con HTTP 409 al repetir el cargo. | [Pruebas Culqi](../infra/demo/CULQI-SANDBOX.md) y consulta de ficha PDF desde Angular |
 | Expedientes | El evaluador autorizó los dos casos EXO. El primero pasó por carga de cinco documentos, asignación, observación y subsanación. | Angular, documentos sintéticos en S3 y estados persistidos |
 | Exámenes | Se distribuyeron y publicaron las aulas de los dos exonerados. `27000033` consultó el aula `A-101` y descargó su ficha en PDF. Se registró su asistencia a tiempo y se cerró el examen. | Angular en el portal, Coordinación de Examen y Responsable de Aula |
 | Resultados | Se importó un puntaje válido, se procesó el orden de mérito y Admisión aprobó la versión 1. El portal mostró «No admitido» con 55,00 puntos y «Ausente» sin puntaje. | Angular con dos roles distintos y consulta pública con DNI y código |
-| Notificaciones | Se verificaron la bandeja, el aviso de pago, el envío cifrado de activación y la entrega de un solo efecto al repetir un evento. Un mensaje malformado llegó a la DLQ tras cinco recepciones. | Angular, S3, estados de outbox, SQS, DLQ y CloudWatch |
-| Asistente | Respondió sobre los documentos requeridos y el lápiz 2B, con una fuente en modo básico. | Consulta verificada en la auditoría |
+| Notificaciones | Se verificaron la bandeja, el aviso de pago, el buzón cifrado y la entrega de un solo efecto al repetir un evento. Un mensaje malformado llegó a la DLQ tras cinco recepciones. SES aceptó activación y notificación en el simulador. | [Pruebas SES](../infra/demo/SES-SANDBOX.md), SQS, DLQ y CloudWatch |
+| Asistente | OpenRouter respondió sobre tasas, calendario y vacantes. La consulta personal respondió con el motor por reglas. | [Pruebas OpenRouter](../infra/demo/OPENROUTER.md) |
 | Reportes | Se verificó un PDF con referencias internas válidas y se abrió el XLSX de inscripciones. | Descargas protegidas y validación de archivos de la auditoría |
 
 Las pruebas locales dirigidas al expediente aprobaron ocho casos, incluido un evento de observación que llega después de la autorización. Otras ocho pruebas dirigidas comprobaron, entre otros casos, la renovación de una sola conexión física y la continuidad de una transacción. La publicación actualizó únicamente el código de las funciones de Api y Worker. La API quedó lista y el Worker confirmó TLS con `sia_unsch_demo`.
 
 ## Costos de la ventana
 
-El costo fijo del endpoint Interface de SQS en una zona es **US$0,01 por hora**, equivalente a **US$1,68 en siete días**, más **US$0,01 por GB** en el primer tramo. El buzón usa objetos pequeños del bucket privado existente. Las solicitudes de Lambda, API Gateway, SQS, CloudFront, S3 y los logs se facturan según el consumo y las cuotas aplicables. [AWS PrivateLink](https://aws.amazon.com/privatelink/pricing/) · [Amazon SQS](https://aws.amazon.com/sqs/pricing/) · [Amazon S3](https://aws.amazon.com/s3/pricing/)
+| Concepto | Estimación incremental antes de créditos |
+| --- | --- |
+| Dos endpoints Interface, SQS y Lambda en una zona cada uno | **US$0,02 por hora en conjunto** o **US$3,36** si ambos permanecen activos 168 horas, más datos procesados. |
+| S3 Gateway Endpoint | Sin cargo horario del endpoint. |
+| Tres secretos de integración | A US$0,40 por secreto al mes, aproximadamente **US$0,28** en siete días, más solicitudes. |
+| Base fija de referencia | **US$3,64** en siete días con esos recursos durante toda la ventana. Excluye la instancia RDS existente y servicios por consumo. |
+| Consumo medible del proveedor | El asistente registró **US$0,000505** por tres respuestas en AWS. OpenRouter tiene un tope acumulado de US$0,50 en su llave dedicada. Las pruebas anteriores registraron dos aceptaciones de SES en el simulador. |
 
-El escenario sin cuota gratuita se estima en **US$2,38 adicionales** durante siete días, excluyendo el RDS existente. Con el RDS del proyecto se proyectan **US$6,44**. Son estimaciones, sujetas al uso real y a las cuotas de la cuenta. [Desglose en dólares y soles](AUDITORIA-DESPLIEGUE-AWS.md#costos-estimados)
+Lambda, API Gateway, SQS, CloudFront, S3, logs y SES dependen del volumen, las cuotas y los créditos vigentes. La auditoría de cierre utilizó principalmente lecturas sobre los recursos existentes. El importe facturado AWS queda pendiente de revisión en la consola de facturación autorizada. Una comprobación anterior de Cost Explorer recibió `AccessDenied`; su API tiene un cargo por consulta. La consulta de inventario por el rol de lectura no devolvió presupuestos activos. Las alertas de US$4 y US$5 siguen pendientes de configuración. [AWS PrivateLink](https://aws.amazon.com/privatelink/pricing/) · [Secrets Manager](https://aws.amazon.com/secrets-manager/pricing/) · [Cost Explorer](https://aws.amazon.com/aws-cost-management/aws-cost-explorer/pricing/) · [Amazon SES](https://aws.amazon.com/ses/pricing/)
 
-Para una hora con hasta cinco personas y 1.000 solicitudes, el escenario sin cuota gratuita estima aproximadamente **US$0,06 adicionales** incluyendo la hora del endpoint. La hora de exposición forma parte de los siete días del cálculo anterior.
+## Vencimientos
 
-La lectura del importe facturado en Cost Explorer devolvió `AccessDenied` para `ce:GetCostAndUsage` con el perfil de despliegue. El importe de facturación debe consultarse con un perfil autorizado de la cuenta.
+| Elemento | Vigencia y comportamiento |
+| --- | --- |
+| Calendario temporal y buzón privado | Hasta el **12 de diciembre de 2026 a las 23:56** de Lima. Se cierran las etapas abiertas por la ventana y vence el buzón para nuevas activaciones. |
+| ApiPeruDev | Cada invitación vence a los **cinco minutos** o al primer uso válido. El catálogo sintético y la captura manual permanecen en el formulario. |
+| Culqi sandbox | El horizonte de costo aprobado del endpoint compartido llega al **14 de diciembre a las 00:07** de Lima. Su facturación sigue mientras el endpoint exista. |
+| SES sandbox y OpenRouter | Las configuraciones desplegadas vencen el **14 de diciembre a las 00:07** de Lima. El Worker vuelve al modo de correo previo y el asistente responde por reglas. La llave de OpenRouter registrada vence después, el 14 de diciembre alrededor de las 11:55 de Lima. |
 
 ## Restauración y retiro
 
 1. Al terminar la evaluación, conservar las evidencias y abrir el [respaldo exacto del calendario](../infra/demo/calendario-anterior-demo.json). Incluye las 13 etapas y los dos horarios de examen, en UTC. Para editar en el panel, convertir a hora de Lima, restando cinco horas.
 2. Con el rol de Admisión, revisar **Convocatoria → Cronograma** y restaurar las fechas de las etapas modificadas según el respaldo. Con el coordinador, usar **Exámenes → Programación** para recuperar las horas originales de ingreso, cierre y publicación. Si Angular solicita un motivo, consignar «Restauración de la ventana de demostración».
 3. Abrir el cronograma público y comprobar las fechas restauradas. Mantener los registros sintéticos y su auditoría como evidencia. Restaurar fechas no reabre la asistencia cerrada ni revierte resultados ya publicados.
-4. El buzón deja de escribir y presentar códigos al vencer la ventana. Para retirarlo por completo, eliminar únicamente `DEMO_MAILBOX_KEY` y `DEMO_MAILBOX_UNTIL` de la Lambda Worker conservando sus demás variables. Si se autoriza después, retirar solo `sia-unsch-demo/buzon-demo/` del bucket privado y el archivo local cifrado del buzón.
-5. Si la infraestructura ya no se utilizará, seguir el [procedimiento de retiro de la demo](../infra/demo/AWS-DEPLOYMENT.md#retiro-de-la-demo). La expiración del calendario, por sí sola, no detiene el cobro del endpoint de SQS.
+4. Si se decide terminar antes del vencimiento, deshabilitar OpenRouter con `node .\infra\demo\set-openrouter-demo.mjs disable` y SES con `node .\infra\demo\set-ses-sandbox.mjs disable`. Tras confirmar los modos básicos, pasar Culqi al simulador con `node .\infra\demo\set-culqi-sandbox.mjs disable`. El orden conserva el endpoint requerido por OpenRouter hasta completar su desactivación. Dejar de emitir invitaciones de ApiPeruDev y conservar el catálogo sintético.
+5. Para cerrar el buzón tras la evaluación, retirar solo `DEMO_MAILBOX_KEY` y `DEMO_MAILBOX_UNTIL` del Worker, conservando sus demás variables. El archivo local cifrado y los objetos del prefijo `sia-unsch-demo/buzon-demo/` quedan sujetos a una autorización de retiro independiente.
+6. Si la infraestructura ya no se utilizará, revisar que la outbox, la cola y la DLQ no tengan trabajo de la demo por resolver. Confirmar el inventario y seguir el [retiro autorizado de las pilas de demo](../infra/demo/AWS-DEPLOYMENT.md#retiro-de-la-demo). Los endpoints Interface requieren retiro explícito para detener su costo horario. Conservar la instancia RDS, el bucket de documentos, las colas históricas, la VPC y `CDKToolkit`. Revisar por separado la retención de los secretos de integración.

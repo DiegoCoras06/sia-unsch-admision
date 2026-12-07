@@ -27,81 +27,43 @@ Este nivel muestra la estructura tecnológica del sistema, incluyendo la aplicac
 ### Diagrama de contenedores del Sistema Integral de Gestión del Proceso de Admisión – UNSCH
 
 ```mermaid
-flowchart TB
-
-    P["👤 Postulante"]
-    PA["👤 Personal de Admisión"]
-    ADM["👤 Administrador"]
-    OTROS["👥 Personal Autorizado<br/>Evaluadores, Tesorería,<br/>Exámenes, Resultados y Soporte"]
-
-    subgraph UNSCH["Sistema Integral de Gestión del Proceso de Admisión – UNSCH"]
-        direction TB
-
-        WEB["Aplicación Web<br/>SPA - Frontend<br/>Interfaz de postulantes y administración"]
-
-        API["Backend API REST<br/>Node.js + TypeScript + Express<br/>Monolito Modular + Clean Architecture<br/>AWS Lambda"]
-
-        DB[("Base de Datos<br/>Amazon RDS PostgreSQL<br/>Información de admisión")]
-
-        WORKER["Worker de tareas<br/>AWS Lambda + EventBridge Scheduler<br/>Eventos, recordatorios y publicaciones"]
-
-        QUEUE["Cola de Mensajes<br/>Amazon SQS<br/>Solo ID de eventos"]
-
-        STORAGE[("Almacenamiento de Archivos<br/>Amazon S3<br/>Expedientes y documentos")]
-
+flowchart LR
+    N["Navegador<br/>Postulante o personal"]
+    C["CloudFront"]
+    G["API Gateway HTTP"]
+    ID["Lambda de identidad<br/>Invitación de un uso"]
+    subgraph SISTEMA["SIA-UNSCH"]
+        F[("Angular<br/>S3 privado con OAC")]
+        API["Api en Lambda<br/>Express y Clean Architecture"]
+        W["Worker en Lambda<br/>Publica y procesa eventos"]
+        DB[("RDS PostgreSQL<br/>Base sia_unsch_demo")]
+        B[("S3 de documentos<br/>Prefijo de demo")]
+        Q["SQS y DLQ<br/>Colas aisladas de demo"]
+        P["Lambda Culqi"]
+        E["Lambda SES"]
+        I["Lambda OpenRouter"]
     end
-
-    GATEWAY["Amazon API Gateway<br/>Entrada REST mediante HTTPS"]
-
-    CDN["Amazon CloudFront<br/>Distribución de la aplicación web"]
-
-    RENIEC["RENIEC vía apiperu<br/>Validación de identidad"]
-
-    PAYMENT["Culqi<br/>Tarjeta y Yape"]
-
-    OPENROUTER["OpenRouter API<br/>Inteligencia Artificial"]
-
-    EMAIL["Amazon SES<br/>Correo"]
-
-    SMS["Servicio SMS<br/>Opcional, no implementado"]
-
-    P -->|"HTTPS"| CDN
-    PA -->|"HTTPS"| CDN
-    ADM -->|"HTTPS"| CDN
-    OTROS -->|"HTTPS"| CDN
-
-    CDN -->|"Entrega frontend"| WEB
-
-    WEB -->|"HTTPS / JSON"| GATEWAY
-    GATEWAY -->|"Invocación AWS Lambda"| API
-
-    API -->|"SQL / TLS"| DB
-    API -->|"AWS SDK / HTTPS"| STORAGE
-    API -->|"AWS SDK / HTTPS"| QUEUE
-    QUEUE -->|"Entrega de mensajes"| WORKER
-    WORKER -->|"SQL / TLS"| DB
-    WORKER -->|"AWS SDK"| EMAIL
-
-    API -->|"HTTPS / API autorizada"| RENIEC
-    API -->|"HTTPS / REST"| PAYMENT
-    API -->|"HTTPS / REST"| OPENROUTER
-    API -->|"API segura"| EMAIL
-    API -.->|"HTTPS / API"| SMS
-
-    classDef persona fill:#244478,color:#ffffff,stroke:#19345f
-    classDef aplicacion fill:#2563eb,color:#ffffff,stroke:#1d4ed8,stroke-width:2px
-    classDef datos fill:#c7d2fe,color:#1e1b4b,stroke:#6366f1
-    classDef infraestructura fill:#dbeafe,color:#1e3a8a,stroke:#3b82f6
-    classDef externo fill:#929292,color:#ffffff,stroke:#666666
-
-    class P,PA,ADM,OTROS persona
-    class WEB,API aplicacion
-    class DB,STORAGE datos
-    class QUEUE datos
-    class WORKER aplicacion
-    class CDN,GATEWAY infraestructura
-    class RENIEC,PAYMENT,OPENROUTER,EMAIL,SMS externo
+    N --> C
+    C --> F
+    C --> G
+    G --> API
+    G --> ID
+    API --> DB
+    W --> DB
+    API --> B
+    W --> B
+    W --> Q
+    Q --> W
+    API --> P
+    API --> I
+    W --> E
+    ID --> A["ApiPeru.dev"]
+    P --> CU["Culqi sandbox"]
+    E --> SE["Simulador SES"]
+    I --> OP["OpenRouter"]
 ```
+
+La vista corresponde a la demo operativa en AWS del 7 de diciembre de 2026. El detalle de red, los límites y los flujos aparecen en [Despliegue y secuencias](despliegue-y-secuencias-aws.md).
 
 **Descripción:** El sistema utiliza una aplicación web que se comunica mediante HTTPS con un backend REST implementado como Monolito Modular. El backend se ejecuta en AWS Lambda y utiliza PostgreSQL y Amazon S3 para gestionar la información y los procesos de admisión. Las tareas asíncronas se guardan en una bandeja de eventos dentro de PostgreSQL, se envían a Amazon SQS y las procesa un segundo Lambda (worker).
 
@@ -118,7 +80,7 @@ flowchart TB
 | **Base de Datos**              | Amazon RDS PostgreSQL                                                | Almacenar de forma persistente la información del proceso de admisión.                                                                            | Usuarios, convocatorias, postulantes, inscripciones, pagos, expedientes, aulas, exámenes y resultados. |
 | **Almacenamiento de Archivos** | Amazon S3                                                            | Guardar documentos digitales, expedientes y archivos generados por el sistema.                                                                    | Documentos de inscripción, comprobantes autorizados, fichas y archivos PDF.                            |
 | **Cola de Mensajes**           | Amazon SQS                                                           | Transportar los ID de los eventos hasta el worker, con reintentos y cola de errores.                                                              | Solo identificadores: sin datos personales.                                                            |
-| **Worker de tareas**           | AWS Lambda (`lambda-worker.ts`) + Amazon SQS + EventBridge Scheduler | Procesar los eventos que llegan por la cola SQS (ADR-021), vencer órdenes de pago, enviar recordatorios y publicar resultados a la hora aprobada. | Eventos de dominio, correos pendientes y tareas programadas.                                           |
+| **Worker de tareas** | Lambda, Amazon SQS y reglas de EventBridge | Despacha eventos de outbox, recibe mensajes SQS y ejecuta efectos secundarios autorizados. | Eventos y correos de la demostración. |
 
 ### Servicios de infraestructura complementarios
 
@@ -126,11 +88,11 @@ flowchart TB
 | ------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | **Distribución Web**      | Amazon CloudFront                                        | Distribuir el frontend mediante HTTPS.                                                     |
 | **Entrada de API**        | Amazon API Gateway                                       | Recibir solicitudes REST y dirigirlas al backend AWS Lambda.                               |
-| **Gestión de conexiones** | `connection_limit=1` por Lambda + concurrencia reservada | Evitar agotar las conexiones de PostgreSQL; RDS Proxy se reevalúa tras la prueba de carga. |
-| **Gestión de secretos**   | AWS SSM Parameter Store (`SecureString`)                 | Proteger credenciales y claves de servicios externos (menor costo que Secrets Manager).    |
-| **Monitoreo**             | OpenTelemetry + Grafana Cloud                            | Registrar métricas, trazas, errores y logs (ADR-013 del repositorio).                      |
-| **DNS**                   | Amazon Route 53                                          | Gestionar los nombres de dominio del sistema.                                              |
-| **Certificados**          | AWS Certificate Manager                                  | Gestionar certificados TLS para las comunicaciones HTTPS.                                  |
+| **Gestión de conexiones** | Prisma, una conexión por entorno Lambda | Acota la presión entre Api, Worker y PostgreSQL. |
+| **Gestión de secretos** | Configuración cifrada de Lambda y Secrets Manager | Secrets Manager conserva secretos dedicados de ApiPeruDev, Culqi y OpenRouter. |
+| **Monitoreo** | CloudWatch y endpoints de salud | Registra la ejecución de la demo y verifica disponibilidad. |
+| **DNS** | Nombre predeterminado de CloudFront | Publica la demo en HTTPS con un nombre gestionado. |
+| **Certificados** | TLS administrado por CloudFront | Protege el tráfico HTTPS del portal. |
 
 ---
 
@@ -147,14 +109,13 @@ flowchart TB
 | Backend API REST     | PostgreSQL              | Consulta y registra información institucional.                     | PostgreSQL / TLS       |
 | Backend API REST     | Amazon S3               | Guarda y recupera documentos autorizados.                          | AWS SDK / HTTPS        |
 | Backend API REST     | Bandeja de eventos      | Guarda eventos en la misma transacción que el cambio de estado.    | SQL / TLS              |
-| Backend API REST     | Amazon SQS              | Envía el ID de cada evento pendiente.                              | AWS SDK / HTTPS        |
+| Worker de tareas | Amazon SQS | Publica los identificadores pendientes de la outbox desde el Worker. | AWS SDK / HTTPS |
 | Amazon SQS           | Worker de tareas        | Entrega los mensajes; los que fallan se reintentan.                | Integración AWS Lambda |
 | Worker de tareas     | PostgreSQL y Amazon SES | Despacha eventos y envía correos pendientes.                       | SQL / TLS y AWS SDK    |
-| Backend API REST     | RENIEC                  | Solicita validación de identidad de postulantes.                   | HTTPS / API autorizada |
+| Lambda de vista previa | ApiPeru.dev | Consulta el DNI autorizado una vez por invitación. | HTTPS / API |
 | Backend API REST     | Pasarela de Pagos       | Solicita operaciones de pago y procesa confirmaciones verificadas. | HTTPS / REST           |
 | Backend API REST     | OpenRouter API          | Envía consultas del chatbot y recibe respuestas.                   | HTTPS / REST           |
 | Backend API REST     | Servicio de Correo      | Solicita el envío de confirmaciones y avisos.                      | API segura             |
-| Backend API REST     | Servicio SMS            | Opcional; no implementado.                                         | HTTPS / API            |
 
 ---
 
@@ -168,7 +129,7 @@ flowchart TB
 | **AWS Lambda para ejecutar el backend**          | Servidor dedicado administrado permanentemente             | Permite un despliegue administrado y escalamiento según la demanda.                                                                |
 | **API Gateway como entrada REST**                | Exponer directamente el backend                            | Centraliza el acceso a los endpoints y permite aplicar controles de seguridad.                                                     |
 | **PostgreSQL como base de datos principal**      | Base de datos NoSQL como almacenamiento principal          | Los procesos de inscripción, pagos y resultados requieren relaciones e integridad transaccional.                                   |
-| **Sin caché por ahora**                          | Redis con ElastiCache                                      | Las consultas frecuentes son livianas; Redis se agrega solo si la prueba de carga lo exige.                                        |
+| **Caché selectiva** | Caché distribuida externa | TTL, SWR, single-flight y CDN para lecturas públicas verificadas. |
 | **Amazon S3 para documentos**                    | Guardar archivos directamente en PostgreSQL                | Facilita el almacenamiento y la gestión de archivos digitales.                                                                     |
 | **Outbox con Amazon SQS para tareas asíncronas** | Publicar directamente en SQS                               | El evento se guarda en la misma transacción que el cambio, así no se pierde si SQS falla; SQS aporta reintentos y cola de errores. |
 | **Integraciones externas desde el backend**      | Invocar servicios externos directamente desde el navegador | Evita exponer credenciales y centraliza la validación de respuestas.                                                               |
@@ -184,9 +145,9 @@ flowchart TB
 | API Gateway → Backend AWS Lambda    | Permisos de invocación controlados mediante políticas de AWS.                                           |
 | Backend → PostgreSQL                | Conexiones cifradas mediante TLS, credenciales protegidas y acceso restringido desde la red autorizada. |
 | Backend → Amazon S3                 | Permisos mínimos mediante IAM, cifrado de objetos y acceso privado a documentos.                        |
-| Backend y Worker → Amazon SQS       | Permisos IAM mínimos, cifrado y solo identificadores en los mensajes.                                   |
+| Worker → Amazon SQS | Endpoint privado, permisos acotados, cifrado y mensajes con el identificador del evento. |
 | Worker → PostgreSQL                 | Mismas credenciales protegidas y red privada que el backend.                                            |
-| Backend → RENIEC                    | Comunicación segura y uso de credenciales institucionales autorizadas.                                  |
+| Lambda de vista previa → ApiPeru.dev | Invitación de un uso, consentimiento, HTTPS y secreto de backend. |
 | Backend → Pasarela de Pagos         | HTTPS, verificación de confirmaciones e idempotencia de operaciones.                                    |
 | Backend → OpenRouter API            | HTTPS, protección de claves API y minimización de datos personales enviados.                            |
 | Backend → Servicios de Notificación | Credenciales protegidas y uso de canales seguros.                                                       |
@@ -195,9 +156,9 @@ flowchart TB
 
 - **Autenticación:** identificación segura de usuarios.
 - **Autorización:** control de acceso basado en roles (RBAC).
-- **Protección de credenciales:** en el servidor (`.env`) y, al desplegar, en AWS SSM Parameter Store.
+- **Protección de credenciales.** Archivos locales ignorados, configuración cifrada de Lambda y secretos dedicados en AWS Secrets Manager.
 - **Auditoría:** registro de operaciones administrativas y acciones críticas.
-- **Monitoreo:** OpenTelemetry con Grafana Cloud.
+- **Monitoreo.** CloudWatch y endpoints de salud de la demo.
 - **Respaldo:** copias de seguridad y recuperación de PostgreSQL.
 - **Privacidad:** protección de los datos personales de los postulantes.
 - **Validación:** comprobación de entradas antes de procesar operaciones.

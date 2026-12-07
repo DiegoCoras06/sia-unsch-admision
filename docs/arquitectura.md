@@ -1,6 +1,6 @@
 # Arquitectura general — SIA-UNSCH
 
-**Versión:** 1.0 — 25/10/2026 · **Modelo:** C4 (Contexto → Contenedores → Componentes) + vista de despliegue
+**Versión de cierre:** 7 de diciembre de 2026 · **Modelo:** C4 con vista de despliegue AWS. Las copias en la subcarpeta anidada del modelo C4 conservan el diseño inicial.
 **Decisiones que la justifican:** [`docs/adr/`](adr/README.md)
 
 > Esta vista es transversal a todas las funcionalidades de `specs/`. Cada `design.md` debe respetarla; si una funcionalidad necesita desviarse, se registra un ADR nuevo.
@@ -16,7 +16,7 @@ Lo que más condiciona el diseño, tomado de la constitución y las especificaci
 | Picos de carga muy concentrados (cierre de inscripción, día de resultados) y casi nada el resto del año | RNF-04, RNF-05                         | Cómputo que escala por demanda y no cuesta cuando está inactivo → **AWS Lambda** (ADR-009) |
 | Reglas de negocio densas y cambiantes por convocatoria                                                  | Constitución II.2, `reglas-negocio.md` | **Dominio aislado** y **configuración como datos** (ADR-002, ADR-011)                      |
 | Integridad de pagos, inscripciones y resultados                                                         | RNF-09                                 | Base **relacional transaccional** y **idempotencia** (ADR-005, ADR-008)                    |
-| Integraciones aún no contratadas (RENIEC, pasarela, SMS)                                                | Constitución II.3                      | **Puertos y adaptadores**, con simulaciones intercambiables (ADR-007)                      |
+| Integraciones externas acotadas a la demostración                                                | Constitución II.3                      | **Puertos y adaptadores**, con simulaciones intercambiables (ADR-007)                      |
 | Datos personales y documentos sensibles                                                                 | RNF-03, Ley 29733                      | Almacenamiento privado, URLs temporales, RBAC y auditoría (ADR-006, ADR-010)               |
 | Equipo pequeño, plazo de un semestre                                                                    | Contexto académico                     | **Un solo backend desplegable**, no microservicios (ADR-001)                               |
 | Publicación a fecha y hora exactas (aulas, resultados) y recordatorios                                  | specs 006, 007, 010                    | **Tareas programadas** y procesamiento asíncrono (ADR-012)                                 |
@@ -25,76 +25,20 @@ Lo que más condiciona el diseño, tomado de la constitución y las especificaci
 
 ## 2. Nivel 1 — Diagrama de contexto
 
-Quién usa el sistema y con qué sistemas externos conversa.
-
-```mermaid
-flowchart TB
-  subgraph Personas
-    VIS["👤 Visitante<br/><i>consulta información pública</i>"]
-    POS["🎓 Postulante<br/><i>se inscribe, paga, consulta</i>"]
-    STAFF["🏛️ Personal de Admisión<br/><i>Admisión, Evaluador, Tesorería,<br/>Coordinador, Operador, Soporte, Auditor</i>"]
-  end
-
-  SIA["<b>SIA-UNSCH</b><br/>Sistema Integral de Admisión<br/><i>portal público, portal del postulante<br/>y panel administrativo</i>"]
-
-  subgraph Externos["Sistemas externos"]
-    RENIEC["🪪 Proveedor de identidad<br/>RENIEC <i>(simulado)</i>"]
-    PAY["💳 Culqi<br/><i>tarjeta y Yape (pruebas)</i>"]
-    BANK["🏦 Entidades financieras<br/>Caja SMM · BN · Interbank<br/><i>archivos de recaudación</i>"]
-    LLM["🤖 OpenRouter<br/><i>modelo de lenguaje</i>"]
-    MAIL["✉️ Amazon SES<br/><i>correo</i>"]
-    OMR["📝 Sistema de calificación<br/><i>lectura óptica — archivo CSV</i>"]
-  end
-
-  VIS -->|"HTTPS"| SIA
-  POS -->|"HTTPS"| SIA
-  STAFF -->|"HTTPS + MFA"| SIA
-  SIA -->|"Valida DNI"| RENIEC
-  SIA -->|"Crea sesión de pago"| PAY
-  PAY -->|"Webhook firmado"| SIA
-  BANK -.->|"Archivo importado por Tesorería"| SIA
-  SIA -->|"Preguntas sin datos personales"| LLM
-  SIA -->|"Notificaciones"| MAIL
-  OMR -.->|"Archivo importado por el Operador"| SIA
-```
+El [diagrama de contexto](04-modelo-c4/Nivel1-DiagramadeContextodelSistema.md) muestra el portal, los nueve roles de personal y las cuatro integraciones de demostración. Los archivos de lectora y recaudación forman parte de los flujos de importación del panel.
 
 ---
 
 ## 3. Nivel 2 — Diagrama de contenedores
 
-Las piezas que se despliegan por separado y cómo se comunican.
-
-```mermaid
-flowchart TB
-  USER["👥 Usuarios<br/>navegador móvil / escritorio"]
-
-  subgraph SIA["SIA-UNSCH"]
-    SPA["<b>Aplicación web</b><br/>Angular + TypeScript<br/><i>SPA: portal público,<br/>postulante y administración</i>"]
-    API["<b>API</b><br/>Node.js + Express + TypeScript<br/><i>monolito modular, 12 módulos,<br/>REST /api/v1</i>"]
-    WORKER["<b>Procesador asíncrono</b><br/>mismo código del monolito,<br/>otro punto de entrada<br/><i>outbox, correos, publicaciones<br/>programadas, recordatorios</i>"]
-    DB[("<b>Base de datos</b><br/>PostgreSQL<br/><i>un esquema por módulo</i>")]
-    FILES[("<b>Almacén de documentos</b><br/>Amazon S3 privado<br/><i>fotos, expedientes, PDF</i>")]
-  end
-
-  EXT["Sistemas externos<br/>RENIEC, Culqi, OpenRouter y SES"]
-
-  USER -->|"HTTPS"| SPA
-  SPA -->|"JSON / HTTPS<br/>JWT + cookie HttpOnly"| API
-  SPA -->|"Sube/descarga con URL<br/>prefirmada de 5 min"| FILES
-  API -->|"SQL (Prisma)"| DB
-  API -->|"SDK"| FILES
-  API -->|"HTTPS"| EXT
-  WORKER -->|"SQL"| DB
-  WORKER -->|"HTTPS"| EXT
-  WORKER -->|"SDK"| FILES
-```
+El [diagrama de contenedores](04-modelo-c4/Nivel2-DiagramadeContenedores.md) muestra Angular, Api, Worker, PostgreSQL, documentos y los transportes de las integraciones. La API expone REST sobre HTTPS y separa las respuestas públicas cacheables de las privadas.
 
 | Contenedor            | Tecnología                                    | Responsabilidad                                          | ADR                       |
 | --------------------- | --------------------------------------------- | -------------------------------------------------------- | ------------------------- |
 | Aplicación web        | Angular, standalone components, signals, SCSS | Interfaz para los tres públicos, carga diferida por área | ADR-003                   |
 | API                   | Node.js 22 + Express + TypeScript + Zod       | Casos de uso, reglas, seguridad, contratos REST          | ADR-001, ADR-002, ADR-004 |
 | Procesador asíncrono  | Mismo paquete que la API, otro _handler_      | Eventos de la outbox, correos, tareas programadas        | ADR-008, ADR-012          |
-| Base de datos         | PostgreSQL 16 + Prisma                        | Datos transaccionales, auditoría, outbox                 | ADR-005                   |
+| Base de datos         | PostgreSQL 18.3 en RDS + Prisma                        | Datos transaccionales, auditoría, outbox                 | ADR-005                   |
 | Almacén de documentos | Amazon S3 (privado)                           | Archivos binarios; la base guarda solo metadatos         | ADR-010                   |
 
 ---
@@ -204,88 +148,13 @@ Cada área se carga de forma diferida: el visitante del portal público no desca
 
 ## 6. Vista de despliegue en AWS
 
-```mermaid
-flowchart TB
-  U["👥 Navegador"] -->|"HTTPS"| CF["Amazon CloudFront<br/><i>CDN + certificado</i>"]
-  CF -->|"/*"| S3WEB[("S3 — build Angular<br/><i>privado, acceso por OAC</i>")]
-  CF -->|"/api/*"| APIGW["API Gateway<br/>HTTP API"]
-  APIGW --> LAPI["λ Lambda — API<br/><i>Express vía adaptador</i>"]
-  SCH["EventBridge Scheduler<br/><i>tareas programadas</i>"] --> LWK["λ Lambda — Worker"]
-  SQS["Amazon SQS<br/><i>ID de eventos + cola de errores</i>"] --> LWK
-  LAPI -->|"ID del evento"| SQS
-
-  subgraph VPC["VPC — 2 zonas de disponibilidad"]
-    subgraph PRIV["Subredes privadas"]
-      LAPI
-      LWK
-      RDS[("RDS PostgreSQL<br/>db.t4g.micro")]
-    end
-    subgraph PUBN["Subred pública"]
-      NAT["Instancia NAT<br/>t4g.nano"]
-    end
-    S3EP["Endpoint de gateway S3<br/><i>sin costo</i>"]
-  end
-
-  LAPI & LWK --> RDS
-  LAPI & LWK --> S3EP --> S3DOC[("S3 — documentos<br/><i>privado, cifrado</i>")]
-  LAPI & LWK -->|"salida a internet"| NAT --> EXT["OpenRouter · SES ·<br/>pasarela (sandbox)"]
-  LAPI & LWK -.-> SSM["SSM Parameter Store<br/><i>secretos cifrados</i>"]
-  LAPI & LWK -.->|"OTLP vía NAT<br/>(extensión OpenTelemetry)"| GRAF["Grafana Cloud<br/><i>registros · trazas · métricas · alertas</i>"]
-  GRAF -.->|"comprobación sintética<br/>cada 5 min"| CF
-```
-
-> **Sin CloudWatch (ADR-013):** el rol de las funciones Lambda no tiene permisos `logs:*`; la observabilidad se hace con OpenTelemetry hacia Grafana Cloud.
-
-| Recurso                              | Para qué                                                       | Nota de costo (verificar en AWS Pricing Calculator)                   |
-| ------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------------------------- |
-| CloudFront + S3 (web)                | Servir la SPA con HTTPS                                        | Muy bajo con tráfico de demostración                                  |
-| API Gateway (HTTP API) + Lambda      | API y worker                                                   | Se paga por solicitud; casi cero en reposo                            |
-| RDS PostgreSQL `db.t4g.micro`, 20 GB | Base de datos                                                  | **Costo fijo mensual** mientras esté encendida (el mayor del sistema) |
-| Instancia NAT `t4g.nano`             | Salida a internet desde la VPC                                 | Mucho más barata que NAT Gateway administrado (ADR-009)               |
-| S3 (documentos)                      | Archivos privados                                              | Bajo                                                                  |
-| SES                                  | Correo; en modo _sandbox_ solo envía a direcciones verificadas | Bajo                                                                  |
-| SSM Parameter Store                  | Secretos (parámetros estándar)                                 | Sin costo                                                             |
-| Grafana Cloud (externo)              | Registros, trazas, métricas, alertas, comprobación sintética   | Plan gratuito (verificar límites vigentes)                            |
-
-**Infraestructura como código:** AWS CDK en TypeScript (`infra/`), con dos entornos: `dev` y `demo`. Un comando despliega y **otro destruye todo** al terminar el curso, para no generar costos (ADR-009).
+El [diagrama efectivo de despliegue](04-modelo-c4/despliegue-y-secuencias-aws.md#despliegue-en-ohio) muestra CloudFront, OAC, HTTP API, las funciones, la VPC, los tres endpoints y el alcance de cada integración. CloudWatch recibe los logs de la demo. AWS CDK en TypeScript define las pilas. La [auditoría operativa](../calidad/DEMO-ACADEMICA-AWS.md) recoge las fechas, los costos y el retiro autorizado.
 
 ---
 
 ## 7. Flujo crítico de ejemplo: pago confirmado
 
-Cómo colaboran los contenedores y módulos en el flujo más sensible (specs 003 y 005):
-
-```mermaid
-sequenceDiagram
-  autonumber
-  actor P as Postulante
-  participant W as Aplicación web
-  participant API as API (M04 Pagos)
-  participant PG as Culqi (pruebas)
-  participant DB as PostgreSQL
-  participant Q as Amazon SQS
-  participant WK as Worker
-  participant M03 as M03 Inscripciones
-  participant M09 as M09 Notificaciones
-
-  P->>W: "Pagar en línea"
-  W->>API: POST /api/v1/payments/session
-  API-->>W: Llave pública, pedido y monto (fijado en el servidor)
-  P->>PG: Paga con tarjeta o Yape en Culqi Checkout
-  PG-->>W: Token del pago
-  W->>API: POST /api/v1/payments/charge (token)
-  API->>PG: Crear el cargo con la llave secreta
-  PG-->>API: Cargo aprobado
-  API->>API: Verificar monto y moneda contra la orden
-  API->>DB: BEGIN, intento AUTORIZADO, orden PAGADA, outbox(PagoConfirmado), COMMIT
-  API->>Q: Enviar ID del evento
-  Q->>WK: Entregar ID del evento
-  WK->>DB: Leer y reservar el evento
-  WK->>M03: PagoConfirmado → inscripción APTA
-  WK->>M09: PagoConfirmado → correo "Tu ficha está lista"
-  W->>API: GET /api/v1/applications/me (sondeo)
-  API-->>W: Estado APTA + ficha disponible
-```
+La [secuencia de inscripción y confirmación](04-modelo-c4/despliegue-y-secuencias-aws.md#secuencia-de-inscripción-y-confirmación) corresponde a Culqi sandbox, la reserva de órdenes, la outbox y los efectos del Worker. Las [secuencias de activación y asistente](04-modelo-c4/despliegue-y-secuencias-aws.md#secuencia-de-activación-y-asistencia-virtual) documentan el buzón cifrado, SES y OpenRouter.
 
 ---
 
@@ -295,8 +164,8 @@ sequenceDiagram
 | -------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------- |
 | Rendimiento                | 2 000 consultas de resultados simultáneas → p95 < 3 s                            | Escalado de Lambda, índices, consultas de solo lectura, caché HTTP en CloudFront para contenido público | RNF-04, RNF-05 |
 | Disponibilidad             | Falla de una zona de AWS → el servicio continúa                                  | Lambda multi-AZ; RDS con respaldo automático; en `demo`, RDS en una sola AZ (riesgo aceptado, ADR-009)  | RNF-06, RNF-12 |
-| Disponibilidad (monitoreo) | Error 500 en producción → el equipo recibe alerta en menos de 5 min con la traza | OpenTelemetry + Grafana Cloud, alertas y comprobación sintética (ADR-013)                               | RNF-12         |
-| Integridad                 | Webhook repetido 10 veces → un solo pago                                         | Restricción única por `eventId`, transacciones, outbox                                                  | RNF-09         |
+| Disponibilidad (monitoreo) | Detectar indisponibilidad y consultar el contexto del fallo | Liveness, readiness y logs de CloudWatch. Las alertas de producción se evalúan por separado. | RNF-12 |
+| Integridad | Repetir el intento de una orden ya pagada conserva una confirmación | Reserva transaccional, idempotencia y outbox | RNF-09 |
 | Seguridad                  | Postulante cambia el ID en la URL → 404                                          | Autorización por propietario en cada caso de uso, IDs no secuenciales (UUID)                            | RNF-03         |
 | Seguridad                  | Robo de contraseña de personal → sin acceso                                      | MFA TOTP obligatorio para personal                                                                      | RF-13.06       |
 | Auditabilidad              | Cambio de vacantes → quién, cuándo, antes y después                              | `audit_events` solo de inserción; rol de base de datos sin UPDATE ni DELETE en esa tabla                | RNF-10         |

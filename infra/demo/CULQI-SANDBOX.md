@@ -2,7 +2,7 @@
 
 ## Componentes y alcance
 
-El módulo de pagos ya incorpora `CulqiGateway`, el puerto `PaymentGateway`, el flujo de Checkout en Angular y la reserva de cada intento antes de crear el cargo. La demo AWS usa actualmente la pasarela simulada. La Lambda principal permanece en subredes privadas para acceder a PostgreSQL y los endpoints privados disponibles corresponden a S3 y SQS.
+El módulo de pagos incorpora `CulqiGateway`, el puerto `PaymentGateway`, el flujo de Checkout en Angular y la reserva de cada intento antes de crear el cargo. Antes de esta fase, la demo AWS usaba la pasarela simulada. La Lambda principal permanece en subredes privadas para acceder a PostgreSQL. El despliegue incorporó el endpoint privado de Lambda que también aprovechan SES y OpenRouter.
 
 El despliegue conserva el formulario y las rutas de pago. Una Lambda de pagos fuera de la VPC reutiliza el adaptador Culqi y lee un secreto exclusivo de integración. La Lambda principal invoca esa función por un endpoint de interfaz del servicio Lambda en una zona de disponibilidad. La función externa carece de acceso a PostgreSQL y de una ruta pública. La autorización del postulante, la validación de montos, la reserva del intento, la conciliación y los cambios de estado permanecen en el monolito. [Invocación de Lambda desde una VPC](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-endpoints.html)
 

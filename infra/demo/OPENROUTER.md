@@ -2,7 +2,7 @@
 
 ## Diagnóstico del 7 de diciembre de 2026
 
-El módulo de asistente ya incluye el puerto `LlmProvider`, el adaptador `OpenRouterProvider` y un proveedor por reglas. La Lambda principal de AWS está en la VPC de la demo. Conserva el endpoint de Lambda compartido por Culqi y SES y tiene OpenRouter desactivado. Angular utiliza las mismas rutas del asistente en ambos modos. En CloudFront, `GET /api/v1/assistant/suggestions` respondió con `aiEnabled: false` y cinco sugerencias. [Acceso a Internet en Lambda](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html)
+El módulo de asistente ya incluía el puerto `LlmProvider`, el adaptador `OpenRouterProvider` y un proveedor por reglas. La Lambda principal estaba en la VPC de la demo y disponía del endpoint de Lambda compartido por Culqi y SES. Antes de activar OpenRouter, `GET /api/v1/assistant/suggestions` respondió en CloudFront con `aiEnabled: false` y cinco sugerencias. Angular utiliza las mismas rutas del asistente en ambos modos. [Acceso a Internet en Lambda](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html)
 
 El presupuesto diario actual consulta el consumo contabilizado al terminar cada respuesta. Varias solicitudes simultáneas pueden superar ese umbral. El adaptador local admite 25 segundos por llamada y una respuesta puede requerir varias llamadas para consultar herramientas. El despliegue requiere un límite previo a la invocación y un tiempo máximo para toda la respuesta, con margen para contestar por reglas.
 
@@ -39,6 +39,22 @@ aws iam create-policy-version --policy-arn arn:aws:iam::601068118284:policy/SIAU
 ```
 
 Conservar los contextos CDK de ApiPeruDev, Culqi y SES. Añadir `enableOpenRouterDemo=true` y `openRouterDemoSecretArn` con el ARN del secreto. Publicar Api con el parámetro `OpenRouterDemoUntil` dentro de la ventana del endpoint. Ejecutar `node .\infra\demo\set-openrouter-demo.mjs enable` después de comprobar la salud de la pila. La variante `disable` retira la activación de la Lambda principal y comprueba que el asistente vuelva a las respuestas por reglas. La llave de OpenRouter puede revocarse desde su panel una vez terminada la prueba. Secrets Manager mantiene el costo del secreto mientras se conserva.
+
+## Rotación local en PowerShell
+
+Desde la raíz del repositorio, usar el script local con una llave nueva de OpenRouter. PowerShell oculta la entrada y el script muestra únicamente el identificador enmascarado de la llave anterior al cambiarla.
+
+```powershell
+.\infra\demo\Update-LocalOpenRouter.ps1
+```
+
+Cuando `.env.rds` ya tenga la llave nueva, copiarla a `.env` sin pedirla otra vez.
+
+```powershell
+.\infra\demo\Update-LocalOpenRouter.ps1 -FromRds
+```
+
+El script comprueba que ambos archivos estén ignorados por Git y fuera del índice. Solo cambia la asignación local de `OPENROUTER_API_KEY`. La llave anterior expuesta se revoca por su identificador en el panel del proveedor. Este procedimiento local conserva intacto el secreto de AWS. [Administrar llaves en OpenRouter](https://openrouter.ai/settings/keys)
 
 ## Estimación previa al despliegue
 

@@ -19,6 +19,8 @@ Mostrar las clases reales de los módulos Inscripción y Pagos y cómo colaboran
 
 Cada módulo agrupa sus casos de uso en un servicio (capa `application`) y expone su API en `index.ts`. Rutas relativas a `apps/backend/src/modules/`.
 
+En la demo AWS, `createPaymentGateway` entrega `CulqiSandboxLambda` como implementación del mismo puerto `PaymentGateway`. La función de transporte usa `CulqiGateway` con un secreto dedicado. `PaymentService` conserva la reserva de la orden, la conciliación y la escritura de la outbox. [Secuencia de inscripción y pago](despliegue-y-secuencias-aws.md#secuencia-de-inscripción-y-confirmación)
+
 ```mermaid
 classDiagram
     direction TB

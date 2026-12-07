@@ -11,25 +11,24 @@
 |   5:00–6:00 | Datos          | Esquemas, restricciones, transacciones, outbox e índices.         |
 |   6:00–7:00 | Escalabilidad  | lazy loading, caché, pool y CDN.                                  |
 |   7:00–8:00 | Confiabilidad  | circuit breaker, DLQ, health checks e idempotencia.               |
-|   8:00–9:30 | Pruebas        | 342 Jest, E2E, Postman, axe, Lighthouse y cobertura.              |
-|  9:30–10:30 | k6             | 2000 VU, p95 589 ms y 0 % errores.                                |
-| 10:30–13:30 | Demo           | inscripción → consulta → panel → Swagger → Actions.               |
+|   8:00–9:30 | Pruebas        | 362 Jest, 92,23 % de líneas, E2E AWS y nueve roles con MFA.        |
+|  9:30–10:30 | k6             | 2 000 VU locales. p95 de meseta 975 ms sin caché y 440 ms con caché. |
+| 10:30–13:30 | Demo           | Ficha existente, aula, puntaje, asistente y panel.                  |
 | 13:30–14:30 | Despliegue     | AWS, DNS/CDN y evidencia final.                                   |
 | 14:30–15:00 | Cierre         | decisiones justificadas y resultados medibles.                    |
 
 ## Guion de demostración
 
-1. Mostrar portada y navegación responsive.
-2. Registrar un DNI sintético: autocompletado, foto, programa y tasa.
-3. Mostrar el código y consultar “Mi inscripción”.
-4. Ingresar al panel y enseñar resumen, pagos, expedientes y auditoría.
-5. Abrir `/api/docs` y ejecutar un endpoint público.
-6. Abrir GitHub Actions: pruebas, cobertura y evidencia E2E.
-7. Mostrar reportes de k6 y concurrencia de PostgreSQL.
-8. Tras desplegar, abrir la URL HTTPS y `/api/v1/health/ready`.
+1. **Antes de proyectar.** Abrir el portal en una ventana privada y preparar las sesiones de Admisión, Evaluador, Responsable de Aula y Auditor. Abrir las credenciales sintéticas con `Show-DemoAccess.ps1` fuera de la pantalla compartida. Comprobar la ventana del calendario y de cada integración. [Accesos y casos de demostración](../../calidad/DEMO-ACADEMICA-AWS.md)
+2. Mostrar el portal, el cronograma y el formulario Ordinario. Explicar que el DNI de demo completa datos sintéticos, que existe captura manual y que la vista previa real de ApiPeruDev requiere una invitación de un uso y consentimiento. Mostrar la evidencia de la vista previa durante la exposición.
+3. En **Mi inscripción**, usar el caso de reinscripción pagada del guion de AWS. Mostrar la orden, el estado Apta y la ficha PDF. Explicar la reserva de la orden, el rechazo de un reintento de pago y la confirmación por outbox y Worker. [Flujo de Culqi](../../infra/demo/CULQI-SANDBOX.md)
+4. En **Buscar mi aula** y **Resultados**, mostrar el caso EXO que asistió. El aula es A-101 y el resultado publicado es de 55,00 puntos. Mostrar la pantalla de asistencia y explicar que Operador y Admisión separan preparación y aprobación del lote.
+5. Abrir el asistente y elegir la sugerencia sobre la tasa de colegio estatal o sobre vacantes de Medicina Humana. Mostrar la fuente. Preguntar «¿Cómo va mi inscripción?» para explicar cómo el seguimiento personal permanece en el monolito. Mostrar después la evidencia SES y el buzón cifrado. [OpenRouter](../../infra/demo/OPENROUTER.md) · [SES sandbox](../../infra/demo/SES-SANDBOX.md)
+6. Abrir Swagger y consultar `GET /api/v1/health/ready`. Cerrar con el [diagrama de despliegue](../04-modelo-c4/despliegue-y-secuencias-aws.md), la [matriz de trazabilidad](matriz-trazabilidad.md) y [GitHub Actions](https://github.com/DiegoCoras06/sia-unsch-admision/actions).
 
-Preparar una inscripción y un administrador. Nunca mostrar `.env`, contraseñas, TOTP, tokens, DNI real ni la conexión
-de RDS.
+Cuando el docente conceda tiempo adicional, usar el DNI ordinario reservado para enviar una inscripción, adjuntar el PDF sintético, pagar en sandbox y descargar la ficha cuando el Worker confirme el pago. Para la activación en vivo usar el DNI separado y consultar el código en la consola del operador. La presentación corta usa los casos ya procesados y deja disponibles las acciones de escritura.
+
+Conservar fuera de la proyección `.env`, contraseñas, TOTP, tokens, DNI reales y la conexión de RDS.
 
 ## Plan alternativo si falla Internet
 
