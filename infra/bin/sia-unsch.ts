@@ -59,6 +59,11 @@ const identityPreview = String(app.node.tryGetContext('enableIdentityPreview')) 
 if (identityPreview && !existsSync(path.join(identityAssetPath, 'lambda-identity.mjs'))) {
   throw new Error('Falta el paquete Lambda de identidad. Ejecuta npm run build -w @sia/backend.');
 }
+const culqiAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dist/culqi');
+const culqiSandbox = String(app.node.tryGetContext('enableCulqiSandbox')) === 'true';
+if (culqiSandbox && !existsSync(path.join(culqiAssetPath, 'lambda-culqi.mjs'))) {
+  throw new Error('Falta el paquete Lambda de Culqi. Ejecuta npm run build -w @sia/backend.');
+}
 
 new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
   ...stackConfig,
@@ -70,6 +75,13 @@ new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
     assetPath: identityAssetPath,
     secretArn: String(app.node.tryGetContext('identityPreviewSecretArn') ?? ''),
     documentsBucket: String(app.node.tryGetContext('identityPreviewBucket') ?? ''),
+  } }),
+  ...(culqiSandbox && { culqiSandbox: {
+    assetPath: culqiAssetPath,
+    secretArn: String(app.node.tryGetContext('culqiSandboxSecretArn') ?? ''),
+    vpcId: String(app.node.tryGetContext('culqiVpcId') ?? ''),
+    subnetId: String(app.node.tryGetContext('culqiEndpointSubnetId') ?? ''),
+    apiSecurityGroupId: String(app.node.tryGetContext('culqiApiSecurityGroupId') ?? ''),
   } }),
 });
 

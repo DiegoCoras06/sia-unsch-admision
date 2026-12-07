@@ -123,12 +123,28 @@ export class PrismaPaymentRepository implements PaymentRepository {
     return toAttempt(await this.db.paymentAttempt.create({ data }));
   }
 
-  async claimForCharge(attemptId: string) {
-    const r = await this.db.paymentAttempt.updateMany({
-      where: { id: attemptId, status: 'INICIADO', providerCode: null },
-      data: { providerCode: 'EN_COBRO' },
+  async claimForCharge(attemptId: string, orderId: string, provider: 'culqi' | 'mock') {
+    const reserve = async (store: Pick<Db, 'paymentAttempt'>) => {
+      const reserved = await store.paymentAttempt.updateMany({
+        where: { id: attemptId, orderId, provider, status: 'INICIADO', providerCode: null },
+        data: { providerCode: 'EN_COBRO' },
+      });
+      return reserved.count === 1;
+    };
+    if (provider === 'mock') return reserve(this.db);
+    return this.db.$transaction(async (tx) => {
+      // El bloqueo de la fila dura solo hasta reservar el intento, antes de llamar al proveedor.
+      const pending = await tx.paymentOrder.updateMany({ where: { id: orderId, status: 'PENDIENTE' }, data: { status: 'PENDIENTE' } });
+      if (!pending.count || await this.hasUnresolvedCharge(orderId, tx)) return false;
+      return reserve(tx);
     });
-    return r.count === 1;
+  }
+
+  async hasUnresolvedCharge(orderId: string, tx: Pick<Db, 'paymentAttempt'> = this.db) {
+    return Boolean(await tx.paymentAttempt.findFirst({
+      where: { orderId, provider: 'culqi', providerCode: 'EN_COBRO', status: { in: ['INICIADO', 'VENCIDO'] } },
+      select: { id: true },
+    }));
   }
 
   async noteNoResponse(attemptId: string, message: string) {

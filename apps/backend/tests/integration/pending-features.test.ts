@@ -372,6 +372,19 @@ describe('Reinscripción de exonerados no admitidos (T232)', () => {
       .send({ ...q, optionCode: 'P34' })
       .expect(422);
     expect(again.body.error.message).toContain('Ya tienes una inscripción en el Ordinario');
+
+    const ordinary = { documentNumber: q.documentNumber, applicantCode: r.applicantCode };
+    const payment = (await t.request.post('/api/v1/payments/session').send(ordinary).expect(201)).body.data;
+    expect(payment).toMatchObject({ amountCents: 18_000, currency: 'PEN' });
+    const confirmation = await t.request.post('/api/v1/payments/charge').send({
+      ...ordinary, transactionId: payment.transactionId, token: 'mock_tarjeta_aprobada',
+    }).expect(200);
+    expect(confirmation.body.data).toMatchObject({ status: 'AUTORIZADO', orderStatus: 'PAGADA' });
+    for (let i = 0; i < 20 && (await t.outbox.dispatch()) > 0; i++);
+    expect((await t.request.get('/api/v1/inscriptions/status').query(ordinary).expect(200)).body.data.status).toBe('APTA');
+    for (const document of ['orden-pago.pdf', 'ficha.pdf']) {
+      await t.request.get(`/api/v1/inscriptions/${document}`).query(ordinary).expect(200).expect('Content-Type', /application\/pdf/);
+    }
   });
 
   it('traslados y graduados no pueden reinscribirse (Art. 21)', async () => {

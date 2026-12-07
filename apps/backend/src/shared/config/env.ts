@@ -29,7 +29,9 @@ const schema = z
       .optional(),
     S3_REGION: z.string().default('us-east-2'),
     /** Pasarela de pagos (ADR-024): 'culqi' cobra tarjeta y Yape; 'mock' la simula en desarrollo y pruebas. */
-    PAYMENTS_PROVIDER: z.enum(['mock', 'culqi']).default('mock'),
+    PAYMENTS_PROVIDER: z.enum(['mock', 'culqi', 'culqi-sandbox']).default('mock'),
+    CULQI_SANDBOX_FUNCTION: z.literal('SiaUnsch-demo-Api-CulqiSandbox').optional(),
+    CULQI_SANDBOX_ENDPOINT: z.string().regex(/^https:\/\/vpce-[a-z0-9-]+\.lambda\.us-east-2\.vpce\.amazonaws\.com$/).optional(),
     // Culqi (ADR-024): CulqiPanel > Desarrollo > API Keys.
     CULQI_PUBLIC_KEY: z
       .string()
@@ -102,6 +104,13 @@ const schema = z
     message:
       'PAYMENTS_PROVIDER=culqi requiere CULQI_PUBLIC_KEY y CULQI_SECRET_KEY (CulqiPanel > Desarrollo > API Keys)',
     path: ['PAYMENTS_PROVIDER'],
+  })
+  .refine((e) => e.PAYMENTS_PROVIDER !== 'culqi-sandbox' || (
+    e.APP_ENV === 'demo' && /^pk_test_[A-Za-z0-9]+$/.test(e.CULQI_PUBLIC_KEY ?? '') &&
+    e.CULQI_SANDBOX_FUNCTION && e.CULQI_SANDBOX_ENDPOINT && !e.CULQI_SECRET_KEY && !e.CULQI_API_URL
+  ), { message: 'Culqi sandbox requiere la función de la demo y una llave pública de prueba.', path: ['PAYMENTS_PROVIDER'] })
+  .refine((e) => e.APP_ENV !== 'demo' || e.PAYMENTS_PROVIDER !== 'culqi', {
+    message: 'La demo AWS solo admite el simulador o Culqi sandbox.', path: ['PAYMENTS_PROVIDER'],
   })
   .refine((e) => !(e.APP_ENV === 'demo' && e.APP_FIXED_NOW), {
     message: 'APP_FIXED_NOW está prohibida en el entorno demo (research R-03)',

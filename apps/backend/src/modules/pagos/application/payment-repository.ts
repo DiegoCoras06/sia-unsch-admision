@@ -74,8 +74,9 @@ export interface PaymentRepository {
     amount: string;
     expiresAt: Date;
   }): Promise<AttemptRecord>;
-  /** Reserva el intento para cobrarlo una sola vez; false si ya está en cobro o resuelto. */
-  claimForCharge(attemptId: string): Promise<boolean>;
+  /** Reserva el intento y serializa los cargos de una orden cuando se usa Culqi. */
+  claimForCharge(attemptId: string, orderId: string, provider: 'culqi' | 'mock'): Promise<boolean>;
+  hasUnresolvedCharge(orderId: string): Promise<boolean>;
   noteNoResponse(attemptId: string, message: string): Promise<void>;
   /** Los intentos iniciados que pasaron su plazo quedan VENCIDO. */
   expireStale(orderId: string, now: Date): Promise<void>;

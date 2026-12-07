@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { CulqiGateway, parseCulqiCharge } from '../../../src/modules/pagos/infrastructure/culqi-gateway.js';
+import { CulqiSandboxLambda, sandboxCharge } from '../../../src/modules/pagos/infrastructure/culqi-sandbox-lambda.js';
+import type { LambdaClient } from '@aws-sdk/client-lambda';
 
 // Llaves inventadas solo para la prueba.
 const gw = new CulqiGateway({ publicKey: 'pk_test_prueba', secretKey: 'sk_test_prueba' });
@@ -62,6 +64,24 @@ describe('Culqi: cargo con token de tarjeta o de Yape (ADR-024)', () => {
 
   it('un error 5xx no dice si se cobró: queda sin resultado', () => {
     expect(parseCulqiCharge(503, {}, req)).toMatchObject({ approved: false, inconclusive: true });
+    expect(parseCulqiCharge(429, {}, req)).toMatchObject({ approved: false, inconclusive: true });
+    expect(parseCulqiCharge(201, { source: { card_number: '4111111111111111' } }, { ...req, token: 'tkn_test_example' }).cardMasked).toBeNull();
+  });
+
+  it('invoca la función sandbox una vez y rechaza tokens live o una respuesta de otra orden', async () => {
+    const send = jest.fn<(command: { input: { Payload: Uint8Array } }) => Promise<{ Payload: Uint8Array }>>();
+    const gateway = new CulqiSandboxLambda('pk_test_prueba', 'SiaUnsch-demo-Api-CulqiSandbox', 'https://vpce-test.lambda.us-east-2.vpce.amazonaws.com', { send } as unknown as Pick<LambdaClient, 'send'>);
+    const normalized = parseCulqiCharge(503, {}, req);
+    send.mockResolvedValueOnce({ Payload: Buffer.from(JSON.stringify(normalized)) });
+    await expect(gateway.charge(req)).resolves.toMatchObject({ inconclusive: true });
+    expect(JSON.parse(Buffer.from(send.mock.calls[0]![0].input.Payload).toString())).toEqual({ operation: 'charge', request: { ...req, email: 'review@culqi.com' } });
+    expect(gateway.acceptsToken('tkn_live_prueba')).toBe(false);
+    expect(sandboxCharge.safeParse({ ...req, email: 'review@culqi.com', token: 'tkn_live_prueba' }).success).toBe(false);
+    await expect(gateway.charge({ ...req, token: 'tkn_live_prueba' })).rejects.toMatchObject({ status: 502 });
+    expect(send).toHaveBeenCalledTimes(1);
+    send.mockResolvedValueOnce({ Payload: Buffer.from(JSON.stringify({ ...normalized, orderNumber: 'otra' })) });
+    await expect(gateway.charge(req)).rejects.toMatchObject({ status: 502 });
+    expect(send).toHaveBeenCalledTimes(2);
   });
 
   it('envía el cargo con la llave secreta, en céntimos y con el token', async () => {

@@ -23,8 +23,8 @@ Mantener dos pasarelas obligaba a dos integraciones, dos tipos de confirmación 
 | 3. Cobrar        | `POST /payments/charge` envía el token. El servidor crea el cargo en Culqi con su llave secreta.                                            |
 | 4. Confirmar     | La respuesta del cargo, servidor a servidor, confirma el pago. Se comparan monto y moneda con la orden, y un intento se cobra una sola vez. |
 
-- Un solo puerto `PaymentGateway` con dos adaptadores: `CulqiGateway` (real) y `MockPaymentGateway` (simulada, para desarrollo y pruebas).
-- `PAYMENTS_PROVIDER` toma `culqi` o `mock`. Las llaves (`CULQI_PUBLIC_KEY`, `CULQI_SECRET_KEY`) viven solo en el servidor.
+- El puerto `PaymentGateway` admite `CulqiGateway`, `MockPaymentGateway` y `CulqiSandboxLambda`. El adaptador de AWS invoca una función privada que reutiliza `CulqiGateway`.
+- `PAYMENTS_PROVIDER` admite `culqi` para la integración directa, `mock` para pagos simulados y `culqi-sandbox` para la demo AWS. La demo rechaza las llaves de producción. La Lambda externa lee la llave privada del secreto dedicado.
 - Tesorería concilia con el reporte de Culqi, del banco o de Tesorería.
 
 ## Consecuencias
@@ -39,6 +39,8 @@ Mantener dos pasarelas obligaba a dos integraciones, dos tipos de confirmación 
 
 - Dependencia de un solo proveedor. El puerto `PaymentGateway` permite agregar otro adaptador si hiciera falta.
 - Si Culqi no responde al cobrar (error 5xx o tiempo agotado), el intento queda en proceso y Tesorería lo verifica en la conciliación.
+- Una reserva en PostgreSQL serializa los intentos de una misma orden antes de llamar a Culqi. La reserva permanece para las respuestas indeterminadas hasta su conciliación. Si el primer intento fue rechazado, se puede abrir otro.
+- El endpoint privado Lambda en una zona permite mantener PostgreSQL dentro de la VPC y el HTTPS del proveedor fuera de ella. El plan de despliegue y de retiro documenta el costo por hora del endpoint. [Culqi sandbox en AWS](../../infra/demo/CULQI-SANDBOX.md)
 
 ## Cómo verificamos que se cumple
 

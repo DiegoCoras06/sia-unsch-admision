@@ -167,5 +167,20 @@ describe('Pagar con Culqi: tarjeta y Yape (spec 005, ADR-024)', () => {
     await charge(a, s.transactionId, 'tkn_test_x').expect(400);
     culqi.amountOverride = null;
     await charge(a, s.transactionId, 'token-invalido').expect(400);
+    await session(a).expect(409);
+  });
+
+  it('impide cobrar dos intentos distintos de una misma orden', async () => {
+    const a = await register('99900050');
+    const first = (await session(a).expect(201)).body.data;
+    const second = (await session(a).expect(201)).body.data;
+    const before = culqi.charges.length;
+    const results = await Promise.all([
+      charge(a, first.transactionId, 'tkn_test_race1'),
+      charge(a, second.transactionId, 'tkn_test_race2'),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(culqi.charges).toHaveLength(before + 1);
+    expect((await status(a).expect(200)).body.data.order.status).toBe('PAGADA');
   });
 });

@@ -1,0 +1,77 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadPrivateLinkState",
+      "Effect": "Allow",
+      "Action": ["ec2:DescribeVpcEndpoints", "ec2:DescribeVpcEndpointServices", "ec2:DescribeSecurityGroupRules"],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:RequestedRegion": "us-east-2" } }
+    },
+    {
+      "Sid": "UseDemoVpcAndSubnet",
+      "Effect": "Allow",
+      "Action": ["ec2:CreateSecurityGroup", "ec2:CreateVpcEndpoint"],
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:vpc/vpc-044161094936baa29"
+    },
+    {
+      "Sid": "UseOnlyOnePrivateSubnet",
+      "Effect": "Allow",
+      "Action": "ec2:CreateVpcEndpoint",
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:subnet/subnet-0773ce633f39ebb36"
+    },
+    {
+      "Sid": "CreateTaggedCulqiEndpointGroup",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:security-group/*",
+      "Condition": { "StringEquals": { "aws:RequestTag/SIAUNSCHService": "demo-culqi" } }
+    },
+    {
+      "Sid": "ManageOnlyCulqiEndpointGroup",
+      "Effect": "Allow",
+      "Action": ["ec2:AuthorizeSecurityGroupIngress", "ec2:AuthorizeSecurityGroupEgress", "ec2:RevokeSecurityGroupIngress", "ec2:RevokeSecurityGroupEgress", "ec2:CreateVpcEndpoint", "ec2:DeleteSecurityGroup"],
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:security-group/*",
+      "Condition": { "StringEquals": { "ec2:ResourceTag/SIAUNSCHService": "demo-culqi" } }
+    },
+    {
+      "Sid": "CreateOnlyTaggedDemoLambdaEndpoint",
+      "Effect": "Allow",
+      "Action": "ec2:CreateVpcEndpoint",
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:vpc-endpoint/*",
+      "Condition": { "StringEquals": { "ec2:VpceServiceName": "com.amazonaws.us-east-2.lambda", "aws:RequestTag/SIAUNSCHService": "demo-culqi" } }
+    },
+    {
+      "Sid": "TagOnlyCulqiNetworkResourcesOnCreation",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": ["arn:aws:ec2:us-east-2:601068118284:vpc-endpoint/*", "arn:aws:ec2:us-east-2:601068118284:security-group/*"],
+      "Condition": { "StringEquals": { "ec2:CreateAction": ["CreateSecurityGroup", "CreateVpcEndpoint"], "aws:RequestTag/SIAUNSCHService": "demo-culqi" } }
+    },
+    {
+      "Sid": "MaintainOnlyCulqiEndpoint",
+      "Effect": "Allow",
+      "Action": ["ec2:DeleteVpcEndpoints", "ec2:ModifyVpcEndpoint"],
+      "Resource": "arn:aws:ec2:us-east-2:601068118284:vpc-endpoint/*",
+      "Condition": { "StringEquals": { "ec2:ResourceTag/SIAUNSCHService": "demo-culqi" } }
+    },
+    {
+      "Sid": "MaintainOnlyCulqiFunction",
+      "Effect": "Allow",
+      "Action": ["lambda:UpdateFunctionCode", "lambda:UpdateFunctionConfiguration", "lambda:DeleteFunction"],
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-CulqiSandbox"
+    },
+    {
+      "Sid": "RemoveOnlyCulqiPoliciesAfterFailedCreation",
+      "Effect": "Allow",
+      "Action": "iam:DeleteRolePolicy",
+      "Resource": "arn:aws:iam::601068118284:role/SiaUnsch-demo-Api-CulqiSandboxRole"
+    },
+    {
+      "Sid": "RemoveOnlyCulqiRole",
+      "Effect": "Allow",
+      "Action": "iam:DeleteRole",
+      "Resource": "arn:aws:iam::601068118284:role/SiaUnsch-demo-Api-CulqiSandboxRole"
+    }
+  ]
+}

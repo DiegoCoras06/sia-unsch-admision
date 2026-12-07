@@ -7,6 +7,7 @@ import { Architecture, Code, Function, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import type { Construct } from 'constructs';
 import { connectLambda, lambdaEnvironment, type LambdaRuntimeConfig } from './lambda-runtime.js';
+import { addCulqiSandbox, type CulqiSandboxProps } from './culqi-sandbox.js';
 
 export interface ApiStackProps extends StackProps, LambdaRuntimeConfig {
   readonly environmentName: string;
@@ -14,6 +15,7 @@ export interface ApiStackProps extends StackProps, LambdaRuntimeConfig {
   readonly publicAccess?: boolean;
   readonly demoWorkerEnabled?: boolean;
   readonly identityPreview?: { assetPath: string; secretArn: string; documentsBucket: string };
+  readonly culqiSandbox?: CulqiSandboxProps;
 }
 
 export class ApiStack extends Stack {
@@ -48,6 +50,10 @@ export class ApiStack extends Stack {
       },
     });
     connectLambda(this, apiFunction, props, environment.S3_BUCKET);
+    if (props.culqiSandbox) {
+      if (props.environmentName !== 'demo' || !props.configureEnvironmentInLambda) throw Error('Culqi sandbox requiere la demo configurada en Lambda.');
+      addCulqiSandbox(this, apiFunction, props.culqiSandbox);
+    }
 
     const api = new HttpApi(this, 'HttpApi', { createDefaultStage: true });
     if (props.environmentName === 'demo') {

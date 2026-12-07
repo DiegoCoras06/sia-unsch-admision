@@ -1,0 +1,16 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["secretsmanager:CreateSecret", "secretsmanager:TagResource"],
+      "Resource": "arn:aws:secretsmanager:us-east-2:601068118284:secret:sia-unsch/demo/culqi-sandbox-??????",
+      "Condition": { "StringEquals": { "aws:RequestTag/Project": "sia-unsch-admision", "aws:RequestTag/Environment": "demo" } }
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["secretsmanager:DescribeSecret", "secretsmanager:PutSecretValue"],
+      "Resource": "arn:aws:secretsmanager:us-east-2:601068118284:secret:sia-unsch/demo/culqi-sandbox-??????"
+    }
+  ]
+}

@@ -2,6 +2,20 @@
   "Version": "2012-10-17",
   "Statement": [
     {
+      "Sid": "InvokeOnlyCulqiSandboxFromDemoApi",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-CulqiSandbox",
+      "Condition": { "ArnEquals": { "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-ApiFunctionCE271BD4-4GpykyOTjAYr" } }
+    },
+    {
+      "Sid": "ReadOnlyCulqiSandboxSecret",
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": "arn:aws:secretsmanager:us-east-2:601068118284:secret:sia-unsch/demo/culqi-sandbox-??????",
+      "Condition": { "ArnEquals": { "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-CulqiSandbox" } }
+    },
+    {
       "Sid": "ReadOnlyIdentityPreviewSecret",
       "Effect": "Allow",
       "Action": "secretsmanager:GetSecretValue",

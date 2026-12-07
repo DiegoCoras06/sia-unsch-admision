@@ -11,15 +11,23 @@ import { PrismaPaymentRepository } from './infrastructure/prisma-payment-reposit
 import type { PaymentGateway } from './domain/ports.js';
 import { CulqiGateway, type CulqiConfig } from './infrastructure/culqi-gateway.js';
 import { MockPaymentGateway } from './infrastructure/mock-gateway.js';
+import { CulqiSandboxLambda } from './infrastructure/culqi-sandbox-lambda.js';
 import { pagosRoutes } from './presentation/routes.js';
 import { TreasuryService } from './application/treasury-service.js';
 import { treasuryRoutes } from './presentation/treasury-routes.js';
 import type { RequestHandler } from 'express';
 
 /** Elige el adaptador de la pasarela; solo app.ts lo llama (ADR-007). Culqi cobra tarjeta y Yape (ADR-024). */
-export function createPaymentGateway(cfg: { provider: 'mock' | 'culqi'; culqi: Partial<CulqiConfig> }): PaymentGateway {
+export function createPaymentGateway(cfg: {
+  provider: 'mock' | 'culqi' | 'culqi-sandbox'; culqi: Partial<CulqiConfig>;
+  sandboxFunction?: string | undefined; sandboxEndpoint?: string | undefined;
+}): PaymentGateway {
   if (cfg.provider === 'mock') return new MockPaymentGateway();
   const { publicKey, secretKey } = cfg.culqi;
+  if (cfg.provider === 'culqi-sandbox') {
+    if (!publicKey || !cfg.sandboxFunction || !cfg.sandboxEndpoint) throw new Error('Falta la configuración de Culqi sandbox');
+    return new CulqiSandboxLambda(publicKey, cfg.sandboxFunction, cfg.sandboxEndpoint);
+  }
   if (!publicKey || !secretKey) throw new Error('Faltan las llaves de Culqi');
   return new CulqiGateway({ ...cfg.culqi, publicKey, secretKey });
 }

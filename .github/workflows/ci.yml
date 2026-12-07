@@ -76,7 +76,7 @@ jobs:
         run: npm run build -w @sia/contracts
       - name: Compilar Angular
         run: npm run build -w @sia/frontend
-      - name: Compilar Worker Lambda del backend
+      - name: Compilar funciones Lambda del backend
         run: npm run build -w @sia/backend
       - name: Revisar tipos de la infraestructura CDK
         run: npm run typecheck -w @sia/infra

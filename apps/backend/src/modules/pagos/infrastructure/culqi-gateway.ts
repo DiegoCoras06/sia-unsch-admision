@@ -74,6 +74,7 @@ export class CulqiGateway implements PaymentGateway {
           metadata: { transactionId: r.transactionId, orderNumber: r.orderNumber, applicantCode: r.applicantCode },
         }),
         signal: controller.signal,
+        redirect: 'error',
       });
       status = res.status;
       try {
@@ -97,7 +98,7 @@ export class CulqiGateway implements PaymentGateway {
 export function parseCulqiCharge(status: number, b: CulqiCharge, r: ChargeRequest): ProviderResult {
   const approved = status >= 200 && status < 300 && b.object === 'charge' && b.outcome?.type === 'venta_exitosa';
   // Un 5xx no dice si se cobró: el intento queda en proceso y Tesorería lo concilia.
-  const inconclusive = status >= 500;
+  const inconclusive = status >= 500 || status === 408 || status === 429;
   const yape = r.token.startsWith('ype_');
   const brand = b.source?.iin?.card_brand;
   const card = b.source?.card_number;
@@ -120,6 +121,6 @@ export function parseCulqiCharge(status: number, b: CulqiCharge, r: ChargeReques
     authorizationCode: b.authorization_code ?? null,
     operationNumber: b.reference_code ?? b.id ?? null,
     referenceNumber: b.id ?? null,
-    cardMasked: yape || !card ? null : [brand, card].filter(Boolean).join(' '),
+    cardMasked: yape || !card || !/^[\d xX*•-]+$/.test(card) || !/[xX*•]/.test(card) ? null : [brand, card].filter(Boolean).join(' '),
   };
 }

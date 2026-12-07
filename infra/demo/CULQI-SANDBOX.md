@@ -6,7 +6,20 @@ El módulo de pagos ya incorpora `CulqiGateway`, el puerto `PaymentGateway`, el 
 
 La opción propuesta conserva el formulario y las rutas de pago. Se añade una Lambda de pagos fuera de la VPC que reutiliza el adaptador Culqi y lee un secreto exclusivo de integración. La Lambda principal invoca esa función por un endpoint de interfaz del servicio Lambda en una zona de disponibilidad. La función externa carece de acceso a PostgreSQL y de una ruta pública. La autorización del postulante, la validación de montos, la reserva del intento, la conciliación y los cambios de estado permanecen en el monolito. [Invocación de Lambda desde una VPC](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-endpoints.html)
 
+```mermaid
+flowchart LR
+    Form[Inscripción y reinscripción Angular] -->|Token de Checkout| API[API HTTP y Lambda del monolito]
+    API -->|Reserva y liquidación| DB[(sia_unsch_demo)]
+    API -->|Invocación firmada| PrivateLink[Endpoint privado Lambda]
+    PrivateLink --> Payments[Lambda Culqi sandbox]
+    Payments -->|Credenciales| Secret[Secrets Manager]
+    Payments -->|Cargo de prueba por HTTPS| Culqi[Culqi]
+    DB -->|Transactional Outbox| Worker[Worker y SQS existentes]
+```
+
 El rol de la API solo podrá invocar la función de pagos y el rol de pagos solo podrá leer el secreto asignado y escribir en su propio grupo de logs. El endpoint limitará la invocación a ese rol y esa función. El modo AWS rechazará llaves y tokens de producción y expondrá al checkout únicamente la llave pública `pk_test_`. La llave `sk_test_` se cargará de forma enmascarada cuando se apruebe la fase. [Llaves de integración de Culqi](https://docs.culqi.com/es/documentacion/pagos-online/llaves)
+
+Culqi devuelve el resultado del cargo directamente al servidor por HTTPS autenticado. El flujo no consume webhooks externos. Solo se confirma un cargo aprobado con el monto de la orden y moneda `PEN`. PostgreSQL serializa la reserva por orden antes de llamar al proveedor. Una respuesta indeterminada bloquea otro cargo para la misma orden, incluso después de vencer el intento. Tesorería debe contrastarlo con los movimientos de Culqi antes de volver a intentar un cobro. La función de pagos usa `review@culqi.com`, la dirección de pruebas documentada por Culqi. [API de cargos](https://apidocs.culqi.com/) · [Tarjetas de prueba](https://docs.culqi.com/es/documentacion/pagos-online/tarjetas-de-prueba)
 
 ## Costo incremental estimado
 
@@ -25,4 +38,29 @@ Estimar **US$1,78 por siete días**, antes de créditos y sin incluir los recurs
 3. Probar el segundo envío del mismo intento, una respuesta indeterminada y la recuperación del estado. Verificar que el monolito aplique cada transición una sola vez y que un cargo aprobado coincida con monto y moneda de la orden.
 4. Repetir Jest, CDK, E2E y el recorrido en AWS. Guardar estados y códigos de prueba, sin datos de tarjeta ni credenciales.
 
-La preparación concluye con este diseño. La creación del endpoint, el secreto y la función queda pendiente de autorización adicional.
+## Permisos y despliegue
+
+Un operador con permisos de administración IAM puede aplicar los JSON puntuales desde la raíz del repositorio. Configurar `$iamProfile` con el perfil que administra IAM. El perfil `sia-unsch-deploy` se utiliza después para operar el despliegue.
+
+```powershell
+aws iam put-role-policy --role-name SIAUNSCHDeploymentRole --policy-name SIAUNSCHDemoCulqiOperator --policy-document file://infra/iam/SIAUNSCHDemoCulqiOperator.json --profile $iamProfile
+aws iam put-role-policy --role-name cdk-hnb659fds-cfn-exec-role-601068118284-us-east-2 --policy-name SIAUNSCHDemoCulqiInfrastructure --policy-document file://infra/iam/SIAUNSCHDemoCulqiInfrastructure.json --profile $iamProfile
+aws iam create-policy-version --policy-arn arn:aws:iam::601068118284:policy/SIAUNSCHRuntimeBoundary --policy-document file://infra/iam/SIAUNSCHRuntimeBoundary.json --set-as-default --profile $iamProfile
+```
+
+Usar `node .\infra\demo\culqi-sandbox-operator.mjs verify` para comprobar las llaves de prueba locales mediante un `GET` sin cargos. `node .\infra\demo\culqi-sandbox-operator.mjs prepare-secret` repite la comprobación y almacena el par en el secreto dedicado. Solo salen a consola el código HTTP y el ARN del secreto. Las llaves se leen desde el archivo `.env.rds` existente sin cargarlas al historial, plantillas ni logs.
+
+1. Compilar los paquetes y mantener todos los contextos de la demo, incluidos los de ApiPeruDev. Usar `enableCulqiSandbox=true` con `culqiSandboxSecretArn`, `culqiVpcId`, `culqiEndpointSubnetId` y `culqiApiSecurityGroupId` obtenidos del inventario. Ejecutar `cdk synth` y `cdk diff --method=template` antes del despliegue. Confirmar un solo endpoint de interfaz, en una subred, y ausencia de reemplazos.
+2. Preservar `IdentityPreviewOrigin=https://d1rbkzu153dwg3.cloudfront.net`. Comprobar en el diff que `ApiFunction` solo cambie su paquete de código. El despliegue de la infraestructura Culqi mantiene `PAYMENTS_PROVIDER` fuera de sus cambios en la Lambda principal.
+3. Comparar la configuración principal anterior y posterior en memoria. Confirmar salud `200` con PostgreSQL aislado antes de activar el adaptador. `node .\infra\demo\set-culqi-sandbox.mjs enable` modifica únicamente las variables de Culqi, verifica las rutas de salud y restaura la configuración previa si fallan. `node .\infra\demo\set-culqi-sandbox.mjs disable` vuelve al simulador. Las órdenes ya pagadas se conservan.
+4. Tras la prueba, retirar los permisos de escritura del secreto del rol operador. Para cerrar costes, verificar que no queden transacciones en vuelo y coordinar el retiro de los recursos nuevos de Culqi al terminar los siete días.
+
+## Prueba desde el navegador
+
+1. Abrir la [inscripción pública](https://d1rbkzu153dwg3.cloudfront.net/inscripcion) en una ventana privada. Crear una orden con una identidad del catálogo sintético, o abrir una inscripción pendiente en [Mi inscripción](https://d1rbkzu153dwg3.cloudfront.net/mi-inscripcion) con su DNI y código.
+2. Elegir **Pagar ahora**. Comprobar que el portal muestra **Ambiente de pruebas de Culqi**. Usar `review@culqi.com` y una tarjeta de la tabla oficial de sandbox. La tarjeta `insufficient_funds` debe dejar la orden pendiente. Con un intento nuevo, usar una tarjeta de **Venta exitosa**. [Tarjetas de prueba](https://docs.culqi.com/es/documentacion/pagos-online/tarjetas-de-prueba)
+3. Verificar el comprobante después del cargo aprobado. Volver a **Mi inscripción** cuando la orden esté actualizada y descargar la ficha PDF. Desde [Reinscripción al Ordinario](https://d1rbkzu153dwg3.cloudfront.net/reinscripcion), el flujo usa la misma pasarela y el monto debe ser S/ 180,00 para un exonerado elegible.
+
+## Evidencia de prevalidación
+
+Las llaves locales de prueba pasaron `GET /v2/charges?limit=1` con `HTTP 200` y sin un cargo. El inventario AWS confirmó un endpoint de interfaz SQS y un endpoint S3, sin endpoint Lambda reutilizable. Tras aplicar las políticas acotadas se guardaron las credenciales en el secreto dedicado. La inscripción sintética de prueba se creó desde Angular sin utilizar la identidad reservada para la exposición.

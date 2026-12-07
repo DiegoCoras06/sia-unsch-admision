@@ -12,6 +12,7 @@ before(() => {
   artifact = mkdtempSync(path.join(tmpdir(), 'sia-api-'));
   writeFileSync(path.join(artifact, 'lambda-api.mjs'), 'export const handler = async () => ({});');
   writeFileSync(path.join(artifact, 'lambda-identity.mjs'), 'export const handler = async () => ({});');
+  writeFileSync(path.join(artifact, 'lambda-culqi.mjs'), 'export const handler = async () => ({});');
 });
 after(() => rmSync(artifact, { recursive: true, force: true }));
 
@@ -88,6 +89,29 @@ it('habilita la vista previa solamente al configurarla, en la misma HTTP API y f
   assert.match(policies, /secretsmanager:GetSecretValue/);
   assert.match(policies, /sia-unsch-demo\/identity-tickets\/\*/);
   assert.match(policies, /s3:if-none-match/);
+});
+
+it('configura Culqi en un endpoint privado de una zona y preserva la Lambda principal', () => {
+  const secretArn = 'arn:aws:secretsmanager:us-east-2:123456789012:secret:sia-unsch/demo/culqi-sandbox-ABCDEF';
+  const base = { env: { account: '123456789012', region: 'us-east-2' }, environmentName: 'demo', apiAssetPath: artifact,
+    configureEnvironmentInLambda: true, publicAccess: true };
+  const standard = Template.fromStack(new ApiStack(new App(), 'ApiNoCulqi', base));
+  const prepared = Template.fromStack(new ApiStack(new App(), 'ApiCulqi', { ...base, culqiSandbox: {
+    assetPath: artifact, secretArn, vpcId: 'vpc-0123456789abcdef0', subnetId: 'subnet-0123456789abcdef0', apiSecurityGroupId: 'sg-0123456789abcdef0',
+  } }));
+  const api = (template: Template) => Object.values(template.findResources('AWS::Lambda::Function', { Properties: { Handler: 'lambda-api.handler' } })).map((resource) => resource.Properties);
+  assert.deepEqual(api(prepared), api(standard));
+  standard.resourceCountIs('AWS::EC2::VPCEndpoint', 0);
+  prepared.resourceCountIs('AWS::EC2::VPCEndpoint', 1);
+  prepared.resourceCountIs('AWS::ApiGatewayV2::Route', 1);
+  prepared.resourceCountIs('AWS::EC2::NatGateway', 0);
+  prepared.hasResourceProperties('AWS::EC2::VPCEndpoint', {
+    ServiceName: 'com.amazonaws.us-east-2.lambda', SubnetIds: ['subnet-0123456789abcdef0'], PrivateDnsEnabled: false,
+    PolicyDocument: { Statement: [{ Action: 'lambda:InvokeFunction', Condition: { ArnEquals: { 'aws:PrincipalArn': Match.anyValue() } } }] },
+  });
+  prepared.hasResourceProperties('AWS::Lambda::Function', {
+    Handler: 'lambda-culqi.handler', VpcConfig: Match.absent(), Environment: { Variables: { CULQI_SANDBOX_SECRET_ARN: secretArn } },
+  });
 });
 
 it('configura los secretos de la demo en Lambda mediante parámetros enmascarados y sin permisos SSM', () => {

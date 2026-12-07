@@ -145,7 +145,7 @@ export class PaymentService {
       );
     }
     // Reserva el intento: dos tokens para el mismo intento no generan dos cargos.
-    if (!(await this.d.repo.claimForCharge(attempt.id)))
+    if (!(await this.d.repo.claimForCharge(attempt.id, attempt.orderId, g.provider)))
       throw conflict('ATTEMPT_IN_USE', 'Este pago ya se está procesando. Revisa el estado en unos segundos.');
 
     let result: ProviderResult;
@@ -247,6 +247,8 @@ export class PaymentService {
     const order = await this.d.repo.ensureOrder({ applicantCode, callCode: ctx.callCode, amount: ctx.amount });
     if (order.status === 'PAGADA')
       throw conflict('ALREADY_PAID', 'Tu pago ya fue confirmado. Descarga tu constancia en «Mi inscripción».');
+    if (await this.d.repo.hasUnresolvedCharge(order.id))
+      throw conflict('ATTEMPT_IN_USE', 'Hay un pago por verificar. Consulta su estado antes de volver a pagar.');
     const amount = formatAmount(order.amount);
     const now = this.d.clock.now();
     await this.d.repo.expireStale(order.id, now);
@@ -271,7 +273,7 @@ export class PaymentService {
   private matches(attempt: Attempt, r: ProviderResult): boolean {
     if (r.orderNumber && r.orderNumber !== attempt.orderNumber) return false;
     if (r.currency && r.currency !== 'PEN') return false;
-    if (r.approved && (!r.amount || Number(r.amount).toFixed(2) !== formatAmount(attempt.amount))) return false;
+    if (r.approved && (r.currency !== 'PEN' || !r.amount || Number(r.amount).toFixed(2) !== formatAmount(attempt.amount))) return false;
     return true;
   }
 

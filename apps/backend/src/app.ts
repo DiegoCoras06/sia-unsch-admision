@@ -211,6 +211,8 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
     createPaymentGateway({
       provider: env.PAYMENTS_PROVIDER,
       culqi: { publicKey: env.CULQI_PUBLIC_KEY, secretKey: env.CULQI_SECRET_KEY, apiUrl: env.CULQI_API_URL },
+      sandboxFunction: env.CULQI_SANDBOX_FUNCTION,
+      sandboxEndpoint: env.CULQI_SANDBOX_ENDPOINT,
     });
   const paymentGateway: PaymentGateway = {
     provider: rawPaymentGateway.provider,
@@ -440,7 +442,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
         circuits: circuits.snapshot(),
         configured: {
           identity: env.IDENTITY_PROVIDER === 'apiperu',
-          payments: env.PAYMENTS_PROVIDER === 'culqi',
+          payments: env.PAYMENTS_PROVIDER !== 'mock',
           email: env.EMAIL_PROVIDER === 'ses',
           storage: env.FILE_STORAGE === 's3',
           openrouter: Boolean(env.OPENROUTER_API_KEY),
@@ -579,10 +581,12 @@ function integrationStatus(env: Env): Record<string, { label: string; value: str
     pagos: {
       label: 'Pasarela de pagos',
       value:
-        env.PAYMENTS_PROVIDER === 'culqi'
+        env.PAYMENTS_PROVIDER === 'culqi-sandbox'
+          ? 'Culqi sandbox de AWS (tarjeta y Yape)'
+          : env.PAYMENTS_PROVIDER === 'culqi'
           ? `Culqi ${env.CULQI_SECRET_KEY?.startsWith('sk_live') ? 'producción' : 'pruebas'} (tarjeta y Yape), llave ${mask(env.CULQI_PUBLIC_KEY)}`
           : 'Simulada (sin cobros)',
-      ok: env.PAYMENTS_PROVIDER === 'culqi',
+      ok: env.PAYMENTS_PROVIDER !== 'mock',
     },
     ia: {
       label: 'Asistente con IA (OpenRouter)',

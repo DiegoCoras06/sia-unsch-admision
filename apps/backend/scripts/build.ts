@@ -37,11 +37,13 @@ for (const target of ['api', 'worker']) {
   await copyRuntimeDependencies(runtimePackages, targetDir);
 }
 
-await build({
-  ...common,
-  entryPoints: [path.join(root, 'src', 'lambda-identity.ts')],
-  outfile: path.join(outdir, 'identity', 'lambda-identity.mjs'),
-});
+for (const target of ['identity', 'culqi']) {
+  await build({
+    ...common,
+    entryPoints: [path.join(root, 'src', `lambda-${target}.ts`)],
+    outfile: path.join(outdir, target, `lambda-${target}.mjs`),
+  });
+}
 
 async function copyRuntimeDependencies(packages: string[], targetDir: string): Promise<void> {
   const visit = async (name: string, from: string, destination: string, ancestors: string[]): Promise<void> => {
