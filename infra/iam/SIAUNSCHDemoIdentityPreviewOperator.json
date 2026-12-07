@@ -1,0 +1,29 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ProvisionOnlyThePreviewSecret",
+      "Effect": "Allow",
+      "Action": ["secretsmanager:CreateSecret", "secretsmanager:TagResource"],
+      "Resource": "arn:aws:secretsmanager:us-east-2:601068118284:secret:sia-unsch/demo/apiperu-preview-??????",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "sia-unsch-admision",
+          "aws:RequestTag/Environment": "demo"
+        }
+      }
+    },
+    {
+      "Sid": "WriteOnlyDemoPreviewSecretValue",
+      "Effect": "Allow",
+      "Action": ["secretsmanager:DescribeSecret", "secretsmanager:PutSecretValue"],
+      "Resource": "arn:aws:secretsmanager:us-east-2:601068118284:secret:sia-unsch/demo/apiperu-preview-??????"
+    },
+    {
+      "Sid": "IssueAndTestPreviewInvitations",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-IdentityPreview"
+    }
+  ]
+}

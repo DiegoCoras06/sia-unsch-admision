@@ -1,0 +1,11 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UpdateIdentityPreviewConfiguration",
+      "Effect": "Allow",
+      "Action": "lambda:UpdateFunctionConfiguration",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-IdentityPreview"
+    }
+  ]
+}

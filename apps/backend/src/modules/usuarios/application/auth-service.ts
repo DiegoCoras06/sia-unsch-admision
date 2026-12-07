@@ -39,7 +39,7 @@ import {
   registerLoginFailure,
 } from '../domain/account-rules.js';
 import type { DocumentType, IdentityProvider, PasswordHasher } from '../domain/ports.js';
-import { SYNTHETIC_DNI_PATTERN } from './public-dni-verification.js';
+import { SYNTHETIC_DNI_PATTERN } from '@sia/contracts';
 
 interface IdentityTokenPayload {
   documentType: DocumentType;

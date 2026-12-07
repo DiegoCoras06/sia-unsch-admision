@@ -268,6 +268,8 @@ export interface UpdateProfileRequestDto {
 }
 
 // ── 003 Inscripción pública (ADR-015) ───────────────────────────────────
+export const SYNTHETIC_DNI_PATTERN = /^999000(?:0[1-9]|[1-4]\d|50)$/;
+
 export interface IdentityResultDto {
   found: boolean;
   paternalSurname: string | null;
@@ -276,29 +278,10 @@ export interface IdentityResultDto {
   birthDate: string | null;
   simulated: boolean;
   alreadyRegistered: boolean;
+  fullName?: string;
+  checkDigit?: string;
   /** RENIEC no respondió o rechazó la consulta: el postulante escribe sus nombres. */
   unavailable?: boolean;
-}
-
-/** Rango reservado a las identidades académicas. */
-export const SYNTHETIC_DNI_PATTERN = /^999000(?:0[1-9]|[1-4]\d|50)$/;
-
-/** Datos efímeros de la consulta pública después de verificar la identidad. */
-export type VerifiedIdentityLookupDto =
-  | {
-      status: 'MATCHED';
-      documentNumber: string;
-      firstNames: string;
-      paternalSurname: string;
-      maternalSurname: string;
-      fullName?: string;
-      checkDigit?: string;
-    }
-  | { status: 'NOT_MATCHED' | 'UNAVAILABLE'; documentNumber: string };
-
-export interface IdentityVerificationConfigDto {
-  captchaSiteKey: string;
-  syntheticRegistrationOnly: boolean;
 }
 
 export interface InscriptionOptionsDto {

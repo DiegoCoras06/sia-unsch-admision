@@ -37,7 +37,6 @@ it('expone Express por HTTP API y se conecta a los recursos existentes', () => {
     DefaultRouteSettings: { ThrottlingRateLimit: 10, ThrottlingBurstLimit: 20 },
   });
   template.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 7 });
-  template.resourceCountIs('AWS::Lambda::Function', 1);
   template.hasResourceProperties('AWS::Lambda::Function', {
     Handler: 'lambda-api.handler',
     Runtime: 'nodejs22.x',
@@ -64,56 +63,26 @@ it('expone Express por HTTP API y se conecta a los recursos existentes', () => {
   assert.doesNotMatch(policies, /sqs:/);
 });
 
-it('activa explícitamente un Lambda aislado que solo puede leer un secreto y usar la ruta IAM interna', () => {
-  const secret = 'arn:aws:secretsmanager:us-east-2:123456789012:secret:sia-unsch/identity/apiperu-Jx682q';
-  const template = Template.fromStack(
-    new ApiStack(new App(), 'ApiIdentity', {
-      env: { account: '123456789012', region: 'us-east-2' },
-      environmentName: 'demo',
-      apiAssetPath: artifact,
-      publicAccess: true,
-      publicIdentity: {
-        assetPath: artifact,
-        secretArn: secret,
-        settings: {
-          issuer: 'https://identity.example.invalid',
-          authorizeUrl: 'https://identity.example.invalid/authorize',
-          tokenUrl: 'https://identity.example.invalid/token',
-          jwksUrl: 'https://identity.example.invalid/jwks',
-          clientId: 'sia-pruebas',
-          dniClaim: 'verified_dni',
-          requiredAcr: 'verified-dni',
-          captchaSiteKey: 'public-test-key',
-        },
-      },
-    }),
-  );
+it('habilita la vista previa solamente al configurarla, en la misma HTTP API y fuera de la VPC', () => {
+  const secretArn = 'arn:aws:secretsmanager:us-east-2:123456789012:secret:sia-unsch/demo/apiperu-preview-ABCDEF';
+  const template = Template.fromStack(new ApiStack(new App(), 'ApiPreview', {
+    env: { account: '123456789012', region: 'us-east-2' }, environmentName: 'demo', apiAssetPath: artifact,
+    configureEnvironmentInLambda: true, publicAccess: true,
+    identityPreview: { assetPath: artifact, secretArn, documentsBucket: 'documentos-demo-test' },
+  }));
+  template.resourceCountIs('AWS::ApiGatewayV2::Api', 1);
+  template.resourceCountIs('AWS::S3::Bucket', 0);
+  template.resourceCountIs('AWS::EC2::NatGateway', 0);
+  template.resourceCountIs('AWS::SecretsManager::Secret', 0);
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'POST /api/v1/identity/preview' });
   template.hasResourceProperties('AWS::Lambda::Function', {
-    FunctionName: 'SiaUnsch-demo-IdentityLookup',
-    Handler: 'lambda-identity.handler',
-    VpcConfig: Match.absent(),
-    ReservedConcurrentExecutions: 1,
-    Environment: { Variables: { IDENTITY_PUBLIC_ENABLED: 'true', IDENTITY_SECRET_ARN: secret } },
-  });
-  template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
-    RouteKey: 'POST /api/v1/internal/identity/quota',
-    AuthorizationType: 'AWS_IAM',
-  });
-  template.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
-    RouteSettings: {
-      'POST /api/v1/identity/verification': { ThrottlingRateLimit: 1, ThrottlingBurstLimit: 2 },
-    },
+    FunctionName: 'SiaUnsch-demo-Api-IdentityPreview', Handler: 'lambda-identity.handler', VpcConfig: Match.absent(),
+    ReservedConcurrentExecutions: 1, Environment: { Variables: { IDENTITY_PREVIEW_SECRET_ARN: secretArn } },
   });
   const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
   assert.match(policies, /secretsmanager:GetSecretValue/);
-  assert.ok(policies.includes(secret));
-  assert.match(policies, /\$default\/POST\/api\/v1\/internal\/identity\/quota/);
-  template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
-    RouteKey: 'GET /api/v1/identity/verification/callback',
-  });
-  template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'POST /api/v1/identity/verification/result' });
-  template.resourceCountIs('AWS::SecretsManager::Secret', 0);
-  template.resourceCountIs('AWS::EC2::NatGateway', 0);
+  assert.match(policies, /sia-unsch-demo\/identity-tickets\/\*/);
+  assert.match(policies, /s3:if-none-match/);
 });
 
 it('configura los secretos de la demo en Lambda mediante parámetros enmascarados y sin permisos SSM', () => {

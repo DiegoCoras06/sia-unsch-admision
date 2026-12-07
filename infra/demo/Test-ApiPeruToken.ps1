@@ -1,9 +1,11 @@
 [CmdletBinding()]
-param()
+param([switch]$PrepararAws)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 
+$confirmed = Read-Host 'Escribe SI si el titular autoriza la prueba de ApiPeruDev y, con PrepararAws, una consulta controlada en AWS'
+if ($confirmed.Trim() -ine 'SI') { throw 'La prueba requiere autorizacion del titular.' }
 $secureToken = Read-Host 'Token de ApiPeruDev' -AsSecureString
 $secureDni = Read-Host 'DNI propio o de un titular que autorizó esta única prueba' -AsSecureString
 $tokenPointer = [IntPtr]::Zero
@@ -56,6 +58,15 @@ try {
                 NombreCompleto = [bool]$result.data.nombre_completo
                 DigitoVerificador = $null -ne $result.data.codigo_verificacion
             }
+            if ($PrepararAws) {
+                $localVault = Join-Path $PSScriptRoot '../../apps/backend/.env.aws-apiperu-preflight.dpapi'
+                $payload = @{ token = $tokenValue; dni = $dniValue; verifiedAt = [DateTimeOffset]::UtcNow.ToString('o') } | ConvertTo-Json -Compress
+                $protected = ConvertTo-SecureString -String $payload -AsPlainText -Force
+                try {
+                    [IO.File]::WriteAllText($localVault, (ConvertFrom-SecureString -SecureString $protected))
+                } finally { $protected.Dispose() }
+                Write-Output 'Prueba confirmada. Credenciales de entrega cifradas para esta cuenta de Windows.'
+            }
         }
         400 { Write-Output 'HTTP 400. El proveedor rechazó el formato del documento.' }
         401 { Write-Output 'HTTP 401. Revisa el token y la verificación de la cuenta.' }
@@ -71,7 +82,7 @@ try {
     if ($client) { $client.Dispose() }
     if ($tokenPointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($tokenPointer) }
     if ($dniPointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($dniPointer) }
-    Remove-Variable tokenValue,dniValue,body,result -ErrorAction SilentlyContinue
+    Remove-Variable tokenValue,dniValue,body,result,payload -ErrorAction SilentlyContinue
     $secureToken.Dispose()
     $secureDni.Dispose()
 }

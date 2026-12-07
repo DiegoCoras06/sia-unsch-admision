@@ -15,7 +15,6 @@ import type {
   FeeQuoteDto,
   HomeContentDto,
   IdentityResultDto,
-  IdentityVerificationConfigDto,
   InscriptionOptionsDto,
   InscriptionRequestDto,
   InscriptionSummaryDto,
@@ -31,7 +30,6 @@ import type {
   RequirementDto,
   StatsDto,
   SyllabusNodeDto,
-  VerifiedIdentityLookupDto,
 } from '@sia/contracts';
 import { map, type Observable } from 'rxjs';
 
@@ -226,15 +224,9 @@ export class ApiService {
       })
       .pipe(map((r) => r.data));
 
-  identityVerification = () => this.get<IdentityVerificationConfigDto>('/identity/verification');
-
-  startIdentityVerification = (documentNumber: string, captchaToken: string) => this.http
-    .post<ApiResponse<{ authorizationUrl: string }>>(`${API}/identity/verification`, { documentNumber, captchaToken, consent: true })
-    .pipe(map((r) => r.data));
-
-  verifiedIdentity = () => this.http
-    .post<ApiResponse<VerifiedIdentityLookupDto>>(`${API}/identity/verification/result`, {})
-    .pipe(map((r) => r.data));
+  previewIdentity = (documentNumber: string, invitation: string) =>
+    this.http.post<ApiResponse<IdentityResultDto>>(`${API}/identity/preview`, { documentNumber, invitation, consent: true })
+      .pipe(map((r) => r.data));
 
   /** «¿No encuentras tu código?»: lo reenvía al correo registrado (la respuesta no dice si existe). */
   remindCode = (documentNumber: string) =>

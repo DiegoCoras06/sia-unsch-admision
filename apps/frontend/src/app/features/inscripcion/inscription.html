@@ -234,8 +234,8 @@
                           }
                           @case ('unavailable') {
                             <span
-                              >No se pudieron recuperar los datos del documento: escribe tus
-                              apellidos y nombres tal como figuran en tu DNI.</span
+                              >No pudimos consultar tu DNI en este momento: escribe tus apellidos y
+                              nombres tal como figuran en tu DNI.</span
                             >
                           }
                           @case ('manual') {
@@ -252,29 +252,20 @@
                           }
                         }
                       </p>
-                      @if (verificationFailed()) {
-                        <p class="field-error" role="status">
-                          La verificación no se completó. Puedes escribir tus datos manualmente.
-                        </p>
-                      }
-                      @if (identityVerification(); as identity) {
-                        @if (shouldVerifyDni() && !verified()) {
-                          <app-dni-verification
-                            [documentNumber]="form.controls.documentNumber.value"
-                            [siteKey]="identity.captchaSiteKey"
-                          />
+                      @if (identityPreview()) {
+                        <p class="field-note">Vista previa académica. Los datos se muestran una vez y no se guardan.</p>
+                        <label class="check">
+                          <input type="checkbox" [checked]="previewConsent()" (change)="previewConsent.set($any($event.target).checked)" />
+                          Autorizo consultar este DNI en ApiPeruDev para la demostración.
+                        </label>
+                        <button class="btn btn--quiet" type="button" [disabled]="!canPreviewIdentity()" (click)="lookupAuthorizedIdentity()">
+                          Consultar DNI autorizado
+                        </button>
+                        @if (identityFullName(); as name) {
+                          <p class="field-note">Nombre completo informado: {{ name }}.</p>
                         }
-                        @if (shouldVerifyDni() && identity.syntheticRegistrationOnly) {
-                          <p class="field-note">
-                            Usa un DNI de prueba para registrar una inscripción en esta demo.
-                          </p>
-                        }
-                      }
-                      @if (verified(); as identity) {
-                        @if (identity.status === 'MATCHED' && identity.checkDigit) {
-                          <p class="field-note">
-                            Dígito verificador informado: {{ identity.checkDigit }}.
-                          </p>
+                        @if (identityCheckDigit(); as digit) {
+                          <p class="field-note">Dígito verificador informado: {{ digit }}.</p>
                         }
                       }
                       @if (err('documentNumber'); as e) {

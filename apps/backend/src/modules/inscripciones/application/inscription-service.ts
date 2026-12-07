@@ -11,7 +11,8 @@ import { maskEmail } from '../../../shared/telemetry/logger.js';
 import type { ConvocatoriasQueries } from '../../convocatorias/index.js';
 import { DuplicateApplicationError, type InscriptionRepository } from './inscription-repository.js';
 import type { AccessService } from '../../seguridad/index.js';
-import { applicantCodeFromSequence, SYNTHETIC_DNI_PATTERN, type IdentityProvider } from '../../usuarios/index.js';
+import { SYNTHETIC_DNI_PATTERN } from '@sia/contracts';
+import { applicantCodeFromSequence, type IdentityProvider } from '../../usuarios/index.js';
 import {
   CAMPUSES,
   ECONOMIC_DEPENDENCY,

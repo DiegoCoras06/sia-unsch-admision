@@ -14,14 +14,13 @@ import { RouterLink } from '@angular/router';
 import type {
   ConsentDto,
   FeeQuoteDto,
-  IdentityVerificationConfigDto,
+  IdentityResultDto,
   InscriptionOptionsDto,
   InscriptionSummaryDto,
   OptionSummaryDto,
-  VerifiedIdentityLookupDto,
 } from '@sia/contracts';
 import { SYNTHETIC_DNI_PATTERN } from '@sia/contracts';
-import { startWith } from 'rxjs';
+import { startWith, type Observable } from 'rxjs';
 import { AccountSession } from '../../core/account-session';
 import { ApiService, apiErrorCode, apiErrorDetails, apiErrorMessage } from '../../core/api.service';
 import { CallStore } from '../../core/call.store';
@@ -30,7 +29,6 @@ import { UbigeoSelect } from '../../shared/ubigeo-select';
 import { InscriptionReceipt } from './inscription-receipt';
 import { UsabilitySurvey } from './usability-survey';
 import { PhotoCapture } from './photo-capture';
-import { DniVerification } from './dni-verification';
 
 /** Borrador local de la inscripción (RF-03.06): solo en este navegador, nunca en el servidor sin cuenta. */
 interface Draft {
@@ -226,7 +224,6 @@ const FIELD_TARGET: Record<string, string> = {
     RouterLink,
     UbigeoSelect,
     PhotoCapture,
-    DniVerification,
     InscriptionReceipt,
     UsabilitySurvey,
   ],
@@ -246,9 +243,11 @@ export class InscriptionPage {
     'idle' | 'loading' | 'found' | 'manual' | 'unavailable' | 'registered'
   >('idle');
   protected readonly simulated = signal(false);
-  protected readonly identityVerification = signal<IdentityVerificationConfigDto | null>(null);
-  protected readonly verified = signal<VerifiedIdentityLookupDto | null>(null);
-  protected readonly verificationFailed = signal(false);
+  private readonly previewInvitation = signal(new URLSearchParams(window.location.hash.slice(1)).get('dni-demo'));
+  protected readonly identityPreview = signal(Boolean(this.previewInvitation()));
+  protected readonly previewConsent = signal(false);
+  protected readonly identityFullName = signal<string | null>(null);
+  protected readonly identityCheckDigit = signal<string | null>(null);
   protected readonly submitting = signal(false);
   protected readonly submitted = signal(false);
   protected readonly serverError = signal<string | null>(null);
@@ -364,19 +363,14 @@ export class InscriptionPage {
       .join(' '),
   );
   protected readonly namesLocked = computed(() => this.lookupState() === 'found');
-  protected readonly shouldVerifyDni = computed(() => {
-    const { documentType, documentNumber = '' } = this.v();
-    const dni = documentNumber.trim();
-    return documentType === 'DNI' && /^\d{8}$/.test(dni) && !SYNTHETIC_DNI_PATTERN.test(dni);
-  });
   protected readonly label = (
     group: 'maritalStatus' | 'economicDependency' | 'preparation' | 'campuses',
     key: string,
   ) => (this.options()?.[group] as Record<string, string> | undefined)?.[key] ?? key;
 
   constructor() {
+    if (this.identityPreview()) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     this.api.inscriptionOptions().subscribe((o) => this.options.set(o));
-    this.api.identityVerification().subscribe({ next: (cfg) => this.identityVerification.set(cfg), error: () => undefined });
     void inject(AccountSession)
       .consent()
       .then((c) => this.consent.set(c))
@@ -394,6 +388,7 @@ export class InscriptionPage {
 
     // Adjudicados CEPRE: con el DNI completo se precargan el programa y el ciclo de la lista oficial.
     const checkCepre = () => {
+      if (this.identityPreview()) return;
       const { modality, documentNumber } = this.form.getRawValue();
       this.cepreAward.set(null);
       this.cepreError.set(null);
@@ -452,67 +447,35 @@ export class InscriptionPage {
     this.form.controls.documentNumber.valueChanges.subscribe((raw) => {
       clearTimeout(lookupTimer);
       const doc = raw.trim();
-      if (this.verified() && this.verified()?.documentNumber !== doc) {
-        this.verified.set(null);
-        this.clearNames();
-        this.lookupState.set('idle');
-      }
+      this.identityFullName.set(null);
+      this.identityCheckDigit.set(null);
+      this.previewConsent.set(false);
+      if (this.lookupState() === 'found') this.clearNames();
       if (this.form.controls.documentType.value !== 'DNI' || !/^\d{8}$/.test(doc)) {
-        if (this.lookupState() === 'found') this.clearNames();
+        this.lookupState.set('idle');
+        return;
+      }
+      if (this.identityPreview() && !SYNTHETIC_DNI_PATTERN.test(doc)) {
         this.lookupState.set('idle');
         return;
       }
       lookupTimer = setTimeout(() => this.lookup(doc), 250);
     });
     this.form.controls.documentType.valueChanges.subscribe(() => {
-      this.verified.set(null);
       this.clearNames();
+      this.identityFullName.set(null);
+      this.identityCheckDigit.set(null);
       this.lookupState.set(this.form.controls.documentType.value === 'CE' ? 'manual' : 'idle');
     });
 
     // Borrador en este dispositivo (RF-03.06): se guarda solo, sin la foto ni la declaración jurada.
-    this.draft.set(readDraft());
+    if (!this.identityPreview()) this.draft.set(readDraft());
     let draftTimer: ReturnType<typeof setTimeout> | undefined;
     inject(DestroyRef).onDestroy(() => clearTimeout(draftTimer));
     this.form.valueChanges.subscribe(() => {
       if (this.draft()) return; // no se pisa un borrador anterior hasta que el postulante decida
       clearTimeout(draftTimer);
       draftTimer = setTimeout(() => this.saveDraft(), 1500);
-    });
-    this.restoreVerifiedIdentity();
-  }
-
-  private restoreVerifiedIdentity(): void {
-    const url = new URL(window.location.href);
-    const status = url.searchParams.get('verificacion');
-    if (!status) return;
-    url.searchParams.delete('verificacion');
-    window.history.replaceState(window.history.state, '', url);
-    if (status !== 'lista') {
-      this.verificationFailed.set(true);
-      return;
-    }
-    this.api.verifiedIdentity().subscribe({
-      next: (verified) => {
-        if (this.form.controls.documentNumber.dirty) return;
-        this.draftOff.set(true);
-        this.draft.set(null);
-        this.verified.set(verified);
-        this.form.controls.documentNumber.setValue(verified.documentNumber, { emitEvent: false });
-        this.form.updateValueAndValidity();
-        this.simulated.set(false);
-        if (verified.status !== 'MATCHED') {
-          this.lookupState.set('unavailable');
-          return;
-        }
-        this.form.patchValue({
-          firstNames: verified.firstNames,
-          paternalSurname: verified.paternalSurname,
-          maternalSurname: verified.maternalSurname,
-        });
-        this.lookupState.set('found');
-      },
-      error: () => this.verificationFailed.set(true),
     });
   }
 
@@ -524,14 +487,13 @@ export class InscriptionPage {
   protected readonly draftOff = signal(false);
 
   private saveDraft(): void {
-    if (this.draftOff()) return;
+    if (this.draftOff() || this.identityPreview()) return;
     const {
       photo: _p,
       declarationAccepted: _d,
       consentAccepted: _c,
       ...values
     } = this.form.getRawValue();
-    if (this.identityVerification() && values.documentNumber && !SYNTHETIC_DNI_PATTERN.test(values.documentNumber)) return;
     if (
       !Object.values(values).some(
         (x) =>
@@ -580,13 +542,26 @@ export class InscriptionPage {
     });
 
   private lookup(dni: string): void {
-    if (!SYNTHETIC_DNI_PATTERN.test(dni)) {
-      if (this.lookupState() === 'found') this.clearNames();
-      this.lookupState.set('manual');
-      return;
-    }
+    this.readIdentity(dni, this.api.identityLookup('DNI', dni));
+  }
+
+  protected canPreviewIdentity() {
+    const doc = this.form.controls.documentNumber.value.trim();
+    return Boolean(this.previewInvitation()) && this.previewConsent() && this.form.controls.documentType.value === 'DNI' &&
+      /^\d{8}$/.test(doc) && !SYNTHETIC_DNI_PATTERN.test(doc);
+  }
+
+  protected lookupAuthorizedIdentity(): void {
+    const ticket = this.previewInvitation();
+    if (!ticket || !this.canPreviewIdentity()) return;
+    const dni = this.form.controls.documentNumber.value.trim();
+    this.previewInvitation.set(null);
+    this.readIdentity(dni, this.api.previewIdentity(dni, ticket));
+  }
+
+  private readIdentity(dni: string, lookup: Observable<IdentityResultDto>): void {
     this.lookupState.set('loading');
-    this.api.identityLookup('DNI', dni).subscribe({
+    lookup.subscribe({
       next: (r) => {
         if (this.form.controls.documentNumber.value.trim() !== dni || this.form.controls.documentType.value !== 'DNI') return;
         this.simulated.set(r.simulated);
@@ -595,6 +570,8 @@ export class InscriptionPage {
           return;
         }
         if (r.found) {
+          this.identityFullName.set(r.fullName ?? null);
+          this.identityCheckDigit.set(r.checkDigit ?? null);
           this.form.patchValue({
             paternalSurname: r.paternalSurname ?? '',
             maternalSurname: r.maternalSurname ?? '',
@@ -607,7 +584,7 @@ export class InscriptionPage {
         }
       },
       error: (e) => {
-        if (this.form.controls.documentNumber.value.trim() !== dni) return;
+        if (this.form.controls.documentNumber.value.trim() !== dni || this.form.controls.documentType.value !== 'DNI') return;
         this.lookupState.set('manual');
         this.serverError.set(apiErrorMessage(e));
       },
@@ -743,6 +720,10 @@ export class InscriptionPage {
       this.next();
       return;
     }
+    if (this.identityPreview()) {
+      this.serverError.set('Esta vista previa no guarda inscripciones.');
+      return;
+    }
     this.submitted.set(true);
     this.serverError.set(null);
     this.serverFieldErrors.set({});
@@ -763,11 +744,6 @@ export class InscriptionPage {
       return;
     }
     const v = this.form.getRawValue();
-    if (this.identityVerification()?.syntheticRegistrationOnly &&
-      (v.documentType !== 'DNI' || !SYNTHETIC_DNI_PATTERN.test(v.documentNumber.trim()))) {
-      this.serverError.set('La demo acepta inscripciones solo con un DNI de prueba.');
-      return;
-    }
     this.submitting.set(true);
     this.api
       .register({
