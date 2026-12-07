@@ -74,10 +74,15 @@ it('habilita la vista previa solamente al configurarla, en la misma HTTP API y f
   template.resourceCountIs('AWS::S3::Bucket', 0);
   template.resourceCountIs('AWS::EC2::NatGateway', 0);
   template.resourceCountIs('AWS::SecretsManager::Secret', 0);
+  template.hasParameter('IdentityPreviewOrigin', { Type: 'String', Default: Match.absent() });
   template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'POST /api/v1/identity/preview' });
   template.hasResourceProperties('AWS::Lambda::Function', {
+    Handler: 'lambda-api.handler', Environment: { Variables: { FRONTEND_ORIGIN: { Ref: 'FrontendOrigin' } } },
+  });
+  template.hasResourceProperties('AWS::Lambda::Function', {
     FunctionName: 'SiaUnsch-demo-Api-IdentityPreview', Handler: 'lambda-identity.handler', VpcConfig: Match.absent(),
-    ReservedConcurrentExecutions: 1, Environment: { Variables: { IDENTITY_PREVIEW_SECRET_ARN: secretArn } },
+    ReservedConcurrentExecutions: 1,
+    Environment: { Variables: { IDENTITY_PREVIEW_ORIGIN: { Ref: 'IdentityPreviewOrigin' }, IDENTITY_PREVIEW_SECRET_ARN: secretArn } },
   });
   const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
   assert.match(policies, /secretsmanager:GetSecretValue/);

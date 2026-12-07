@@ -43,12 +43,12 @@ Adjuntar [SIAUNSCHDemoIdentityPreviewMaintenance](../iam/SIAUNSCHDemoIdentityPre
 
 1. Compilar contratos, backend y Angular. Mantener el contexto de la demo y pasar `enableIdentityPreview=true`, `identityPreviewSecretArn=<ARN>` e `identityPreviewBucket=admision-unsch-documentos-2027`.
 2. Ejecutar `cdk synth` y `cdk diff --method=template`. Verificar que la API existente permanece en su pila, que el nuevo recurso de identidad carece de configuración de VPC y que el resto del cambio se limita a la actualización de código y publicación de Angular previstas.
-3. Al actualizar Api, pasar `--parameters SiaUnsch-demo-Api:FrontendOrigin=https://d1rbkzu153dwg3.cloudfront.net`. Comprobar el valor en CloudFormation. El valor provisional `https://placeholder.invalid` provoca `403` aun cuando la invitación sea válida.
+3. Al actualizar Api, pasar `--parameters SiaUnsch-demo-Api:IdentityPreviewOrigin=https://d1rbkzu153dwg3.cloudfront.net`. Comprobar el valor en CloudFormation. El parámetro `IdentityPreviewOrigin` solo configura la Lambda de identidad. `FrontendOrigin` pertenece a la Lambda principal y se conserva durante este despliegue.
 4. Validar primero `/api/v1/health/ready` y una identidad sintética en `/inscripcion`. Confirmar que la ruta de vista previa rechaza solicitudes sin invitación. Emitir una invitación para el DNI autorizado por vía IAM y comprobar en Angular la presencia de los campos y el rechazo del segundo canje. Conservar solo estados de respuesta, sin capturas de los datos personales. Retirar el archivo temporal DPAPI local una vez completada la prueba.
 
 ## Demostración con el titular
 
-Desde el equipo del operador, preparar nuevamente el registro DPAPI si ya se retiró. Abrir la vista de demostración con el perfil autorizado usando el siguiente comando. La invitación se entrega al navegador mediante un fragmento HTTPS y el comando no la escribe en la consola.
+Desde el equipo del operador, ejecutar primero `Test-ApiPeruToken.ps1 -PrepararAws` si el registro DPAPI se retiró o supera las 24 horas. Abrir la vista de demostración con el perfil autorizado usando el siguiente comando. La invitación se entrega al navegador mediante un fragmento HTTPS y el comando no la escribe en la consola.
 
 ```powershell
 node .\infra\demo\apiperu-preview-operator.mjs open-preview
@@ -66,10 +66,32 @@ Pedir al titular que escriba su DNI, marque el consentimiento y seleccione **Con
 
 - La consulta autorizada de prevalidación desde PowerShell confirmó el token ante ApiPeruDev. El secreto dedicado se creó en Ohio.
 - CloudFormation publicó Api y Web con la distribución existente. Salud y consulta sintética respondieron `200` y la consulta sin invitación respondió `403`.
-- El primer recorrido con invitación encontró que `FrontendOrigin` conservaba el valor provisional. CloudFormation rechazó la actualización de la Lambda de identidad por `lambda:UpdateFunctionConfiguration`. Se requiere completar la reversión y repetir el recorrido con el dominio exacto antes de dar por aprobada la consulta real desde Angular.
+- El primer recorrido con invitación encontró el origen provisional y devolvió `403`. CloudFormation rechazó el intento de actualización por `lambda:UpdateFunctionConfiguration` y entró en `UPDATE_ROLLBACK_FAILED`.
+- Tras aplicar la política acotada, CloudFormation completó la reversión sin omitir recursos. Durante la reversión la Lambda principal recibió la configuración base de la plantilla y la API respondió `500`. Se restauró la configuración de `sia_unsch_demo` desde el respaldo cifrado, contrastado con el Worker, y el endpoint de salud volvió a responder `200`. El origen de identidad se separó para evitar que su modificación vuelva a actualizar la Lambda principal.
+- La pila Api terminó en `UPDATE_COMPLETE` con `IdentityPreviewOrigin=https://d1rbkzu153dwg3.cloudfront.net`. El ajuste solo cambió la configuración de la Lambda de identidad. La configuración de la Lambda principal coincidió con la verificada antes de la actualización.
+
+| Recorrido en AWS | Resultado observado |
+| --- | --- |
+| Formulario con un DNI sintético | Angular completó los nombres y mantuvo oculta la acción de consulta autorizada. |
+| Formulario sin coincidencia | Angular permitió completar manualmente los nombres con datos ficticios. |
+| Consulta real con consentimiento | `200` en Angular. Los nombres y ambos apellidos quedaron visibles. El navegador retiró el fragmento de invitación y no guardó el DNI en el borrador local. |
+| Consulta sin invitación y segundo uso de la misma invitación | `403` en ambos casos. |
+| Portal, salud, Swagger y OpenAPI | `200`. OpenAPI publicó 194 rutas. |
+
+Los recorridos se ejecutaron en contextos nuevos de Edge. La evidencia conserva estados de respuesta y presencia de campos, sin valores personales.
+
+## Permisos después de la demostración
+
+La revisión de IAM confirmó que las políticas temporales `SIAUNSCHBootstrapTemporary`, `SIAUNSCHDemoNetworkTemporary`, `SIAUNSCHDemoApiValidationTemporary` y `SIAUNSCHDemoOperationsTemporary` ya estaban desasociadas del operador.
+
+| Política | Tratamiento recomendado |
+| --- | --- |
+| `SIAUNSCHDemoApiRecoveryTemporary` | Candidata a retiro al cerrar la recuperación. Permite el etiquetado durante la creación de una API HTTP y la limpieza del rol de un intento anterior. Si se planifica recrear la API, revisar antes los permisos específicos para esa operación. |
+| `SIAUNSCHDemoIdentityPreviewOperator` | Conservar la invocación acotada mientras el operador necesite emitir invitaciones. Retirar `CreateSecret`, `TagResource` y `PutSecretValue` cuando termine la carga o rotación de credenciales. Al cerrar las consultas reales de demostración, se puede desasociar toda la política del operador. |
+| `SIAUNSCHDemoIdentityPreviewMaintenance` y `SIAUNSCHRuntimeBoundary` | Conservar para actualizaciones y reversiones de la Lambda, y para la lectura del secreto durante la ejecución, respectivamente. |
 
 ## Costos y fases posteriores
 
 Para pocas consultas en una semana académica, el incremento estimado es de **US$0,10 antes de créditos**. El secreto cuesta US$0,40 por mes, prorrateado. Lambda, API Gateway, S3 y logs aportan un monto pequeño por consumo. Se reutilizan RDS, S3 de documentos, CloudFront y la API HTTP existentes. No se necesita NAT Gateway. [Secrets Manager](https://aws.amazon.com/secrets-manager/pricing/) · [AWS Lambda](https://aws.amazon.com/lambda/pricing/) · [API Gateway](https://aws.amazon.com/api-gateway/pricing/) · [Amazon S3](https://aws.amazon.com/s3/pricing/)
 
-Las fases de Culqi, SES y OpenRouter quedan sujetas a la validación de esta fase y a su propio cálculo previo. Culqi usa llaves de integración y tarjetas de prueba. SES debe usar identidades autorizadas por su sandbox regional. OpenRouter requiere un límite explícito de gasto y una prueba de retorno al proveedor básico.
+La [preparación de Culqi sandbox](CULQI-SANDBOX.md) documenta el alcance y los costos antes del aprovisionamiento. SES debe usar identidades autorizadas por su sandbox regional. OpenRouter requiere un límite explícito de gasto y una prueba de retorno al proveedor básico.

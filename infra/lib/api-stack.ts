@@ -69,7 +69,12 @@ export class ApiStack extends Stack {
     });
     if (props.identityPreview) {
       if (props.environmentName !== 'demo' || !props.publicAccess) throw new Error('La vista previa requiere la API pública de la demo.');
-      this.addIdentityPreview(api, frontendOrigin.valueAsString, props.identityPreview);
+      const identityPreviewOrigin = new CfnParameter(this, 'IdentityPreviewOrigin', {
+        type: 'String',
+        allowedPattern: 'https://[a-z0-9-]+\\.cloudfront\\.net',
+        description: 'Dominio HTTPS de CloudFront autorizado para la vista previa de identidad.',
+      });
+      this.addIdentityPreview(api, identityPreviewOrigin.valueAsString, props.identityPreview);
     }
     new CfnOutput(this, 'ApiUrl', { value: api.url! });
     new CfnOutput(this, 'ApiFunctionName', { value: apiFunction.functionName });
