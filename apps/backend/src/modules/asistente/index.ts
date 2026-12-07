@@ -10,6 +10,7 @@ import { AssistantTools, type ToolDeps } from './application/tools.js';
 import { KnowledgeAdmin } from './application/knowledge-admin.js';
 import type { LlmProvider } from './domain/ports.js';
 import { OpenRouterProvider } from './infrastructure/openrouter-provider.js';
+import { OpenRouterDemoProvider } from './infrastructure/openrouter-demo-provider.js';
 import { RuleBasedProvider } from './infrastructure/rule-based-provider.js';
 import { asistenteRoutes } from './presentation/routes.js';
 
@@ -30,6 +31,7 @@ export function createAsistenteModule(deps: {
   progress?: ToolDeps['progress'];
   support: { createCase(input: { name: string; email: string; message: string }, ipHash: string): Promise<string> };
   openRouter: { apiKey?: string | undefined; model: string; referer: string };
+  openRouterDemo?: { endpoint: string; until: Date };
   /** Solo pruebas: reemplaza a OpenRouter por un proveedor guionado. */
   aiOverride?: LlmProvider | null;
   /** Decorador transversal (p. ej. circuit breaker) aplicado también al proveedor real. */
@@ -56,6 +58,8 @@ export function createAsistenteModule(deps: {
           })
         : null;
   const ai = selectedAi && deps.aiDecorator ? deps.aiDecorator(selectedAi) : selectedAi;
+  const demo = deps.openRouterDemo;
+  const demoProvider = demo && new OpenRouterDemoProvider(demo.endpoint, deps.limiter);
   const service = new AssistantService({
     persistence: deps.db,
     clock: deps.clock,
@@ -64,6 +68,9 @@ export function createAsistenteModule(deps: {
     logger: deps.logger,
     tools,
     ai,
+    ...(demo && demoProvider && {
+      demoAi: { provider: deps.aiDecorator?.(demoProvider) ?? demoProvider, until: demo.until },
+    }),
     basic: new RuleBasedProvider(),
     passSecret: deps.passSecret,
     dailyBudgetUsd: deps.dailyBudgetUsd,

@@ -47,7 +47,13 @@ export const SUGGESTIONS = [
   '¿Cuántas vacantes tiene Medicina Humana?',
   '¿Qué debo llevar al examen?',
   '¿Cómo va mi inscripción?',
-];
+] as const;
+
+export const DEMO_ASSISTANT_QUESTIONS = [
+  { id: 'tasas', text: SUGGESTIONS[0], tool: 'consultar_tasas', args: {} },
+  { id: 'cronograma', text: SUGGESTIONS[1], tool: 'consultar_cronograma', args: {} },
+  { id: 'vacantes', text: SUGGESTIONS[2], tool: 'consultar_vacantes', args: { programa: 'medicina humana' } },
+] as const;
 
 export const NO_INFO_REPLY =
   'No tengo información verificada sobre eso. Puedo pasarte con una persona de la Dirección de Admisión: pulsa «Hablar con una persona».';

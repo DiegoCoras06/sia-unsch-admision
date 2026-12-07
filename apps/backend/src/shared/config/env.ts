@@ -50,6 +50,7 @@ const schema = z
     STAFF_SECRET_KEY: z.string().min(32).optional(),
     /** Asistente virtual (ADR-017): sin clave funciona en modo básico por reglas. */
     OPENROUTER_API_KEY: z.string().min(10).optional(),
+    OPENROUTER_DEMO_UNTIL: z.iso.datetime({ offset: true }).optional(),
     OPENROUTER_MODEL: z.string().default('anthropic/claude-haiku-5.5'),
     CHAT_DAILY_BUDGET_USD: z.coerce.number().nonnegative().default(1),
     CHAT_RETENTION_DAYS: z.coerce.number().int().positive().default(90),
@@ -118,6 +119,9 @@ const schema = z
   .refine((e) => e.APP_ENV !== 'demo' || e.PAYMENTS_PROVIDER !== 'culqi', {
     message: 'La demo AWS solo admite el simulador o Culqi sandbox.', path: ['PAYMENTS_PROVIDER'],
   })
+  .refine((e) => !e.OPENROUTER_DEMO_UNTIL || (
+    e.APP_ENV === 'demo' && e.CULQI_SANDBOX_ENDPOINT && !e.OPENROUTER_API_KEY
+  ), { message: 'OpenRouter en la demo requiere el endpoint Lambda compartido.', path: ['OPENROUTER_DEMO_UNTIL'] })
   .refine((e) => !(e.APP_ENV === 'demo' && e.APP_FIXED_NOW), {
     message: 'APP_FIXED_NOW está prohibida en el entorno demo (research R-03)',
     path: ['APP_FIXED_NOW'],

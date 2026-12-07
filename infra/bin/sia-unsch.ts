@@ -63,6 +63,11 @@ const culqiAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dis
 const culqiSandbox = String(app.node.tryGetContext('enableCulqiSandbox')) === 'true';
 const sesSandbox = String(app.node.tryGetContext('enableSesSandbox')) === 'true';
 const sesAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dist/ses-sandbox');
+const openRouterDemo = String(app.node.tryGetContext('enableOpenRouterDemo')) === 'true';
+const openRouterAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dist/openrouter-demo');
+if (openRouterDemo && !existsSync(path.join(openRouterAssetPath, 'lambda-openrouter-demo.mjs'))) {
+  throw new Error('Falta el paquete Lambda de OpenRouter. Ejecuta npm run build -w @sia/backend.');
+}
 if (sesSandbox && !existsSync(path.join(sesAssetPath, 'lambda-ses-sandbox.mjs'))) {
   throw new Error('Falta el paquete Lambda de SES sandbox. Ejecuta npm run build -w @sia/backend.');
 }
@@ -89,6 +94,9 @@ new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
     apiSecurityGroupId: String(app.node.tryGetContext('culqiApiSecurityGroupId') ?? ''),
   } }),
   ...(sesSandbox && { sesSandbox: { assetPath: sesAssetPath, workerRoleArn: String(app.node.tryGetContext('sesWorkerRoleArn') ?? '') } }),
+  ...(openRouterDemo && { openRouterDemo: {
+    assetPath: openRouterAssetPath, secretArn: String(app.node.tryGetContext('openRouterDemoSecretArn') ?? ''),
+  } }),
 });
 
 new WebStack(app, `SiaUnsch-${environmentName}-Web`, {

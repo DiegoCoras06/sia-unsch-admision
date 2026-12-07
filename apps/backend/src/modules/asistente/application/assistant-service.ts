@@ -6,6 +6,7 @@ import type { PersistencePort } from '../../../shared/application/persistence-po
 import { notFound, validationError } from '../../../shared/http/errors.js';
 import type { RateLimiter } from '../../../shared/rate-limit/rate-limiter.js';
 import {
+  DEMO_ASSISTANT_QUESTIONS,
   LIMITS,
   NO_INFO_REPLY,
   SUGGESTIONS,
@@ -37,6 +38,7 @@ export class AssistantService {
       tools: AssistantTools;
       /** OpenRouter si hay clave; null para usar solo el modo básico. */
       ai: LlmProvider | null;
+      demoAi?: { provider: LlmProvider; until: Date };
       basic: LlmProvider;
       passSecret: string;
       dailyBudgetUsd: number;
@@ -53,7 +55,14 @@ export class AssistantService {
   ) {}
 
   suggestions() {
-    return { suggestions: SUGGESTIONS, aiEnabled: Boolean(this.d.ai) };
+    return { suggestions: SUGGESTIONS, aiEnabled: Boolean(this.d.ai || this.activeDemoAi()) };
+  }
+
+  private activeDemoAi() {
+    const demo = this.d.demoAi;
+    if (!demo) return undefined;
+    const remaining = demo.until.getTime() - this.d.clock.now().getTime();
+    return remaining > 0 && remaining <= 7 * 86_400_000 ? demo.provider : undefined;
   }
 
   /** Historia 2: el DNI y el código se verifican aquí, fuera del chat; el pase solo lleva el código (RF-10.14). */
@@ -122,10 +131,16 @@ export class AssistantService {
       { role: 'user', content: masked },
     ];
 
-    const useAi = this.d.ai && (await this.withinBudget());
+    const demoQuestion = !applicantCode && DEMO_ASSISTANT_QUESTIONS.find(({ text: question }) => question === text);
+    const demoAi = demoQuestion ? this.activeDemoAi() : undefined;
+    const configuredAi = demoAi ?? this.d.ai;
+    const ai = configuredAi && (await this.withinBudget()) ? configuredAi : null;
+    const inputMessages: LlmMessage[] = demoAi && ai
+      ? [{ role: 'user', content: text }]
+      : messages;
     let outcome: Awaited<ReturnType<AssistantService['run']>>;
     try {
-      outcome = await this.run(useAi ? this.d.ai! : this.d.basic, messages, applicantCode);
+      outcome = await this.run(ai ?? this.d.basic, inputMessages, applicantCode);
     } catch (error) {
       this.d.logger.warn(
         { err: error instanceof Error ? error.message : String(error) },

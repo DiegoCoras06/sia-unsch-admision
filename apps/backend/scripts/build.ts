@@ -37,7 +37,7 @@ for (const target of ['api', 'worker']) {
   await copyRuntimeDependencies(runtimePackages, targetDir);
 }
 
-for (const target of ['identity', 'culqi', 'ses-sandbox']) {
+for (const target of ['identity', 'culqi', 'ses-sandbox', 'openrouter-demo']) {
   await build({
     ...common,
     entryPoints: [path.join(root, 'src', `lambda-${target}.ts`)],

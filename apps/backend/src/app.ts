@@ -253,6 +253,9 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
       result: (code) => resultados.service.summaryFor(code),
     },
     openRouter: { apiKey: env.OPENROUTER_API_KEY, model: env.OPENROUTER_MODEL, referer: env.FRONTEND_ORIGIN },
+    ...(env.CULQI_SANDBOX_ENDPOINT && env.OPENROUTER_DEMO_UNTIL && {
+      openRouterDemo: { endpoint: env.CULQI_SANDBOX_ENDPOINT, until: new Date(env.OPENROUTER_DEMO_UNTIL) },
+    }),
     ...(overrides.assistantAi !== undefined ? { aiOverride: overrides.assistantAi } : {}),
     aiDecorator: (provider) => ({
       mode: provider.mode,
@@ -274,7 +277,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
   }
   logger.info(
     { model: env.OPENROUTER_API_KEY ? env.OPENROUTER_MODEL : null },
-    env.OPENROUTER_API_KEY ? 'Asistente: OpenRouter' : 'Asistente: modo básico (sin OPENROUTER_API_KEY)',
+    asistente.service.suggestions().aiEnabled ? 'Asistente: OpenRouter' : 'Asistente: modo básico',
   );
   const usuarios = createUsuariosModule({
     identityProvider: identity,
@@ -449,7 +452,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
           payments: env.PAYMENTS_PROVIDER !== 'mock',
           email: env.EMAIL_PROVIDER === 'ses',
           storage: env.FILE_STORAGE === 's3',
-          openrouter: Boolean(env.OPENROUTER_API_KEY),
+          openrouter: asistente.service.suggestions().aiEnabled,
         },
         time: clock.now().toISOString(),
       },
@@ -504,7 +507,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
       exporters: reportes,
       knowledge: asistente.knowledge,
       assistant: asistente.service,
-      integrations: () => integrationStatus(env),
+      integrations: () => integrationStatus(env, asistente.service.suggestions().aiEnabled),
       reliability: {
         status: async () => ({
           metrics: metrics.snapshot(),
@@ -571,7 +574,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
 }
 
 /** Estado de las integraciones para el panel (RF-14.04 a RF-14.07): nunca muestra secretos completos. */
-function integrationStatus(env: Env): Record<string, { label: string; value: string; ok: boolean }> {
+function integrationStatus(env: Env, assistantAiEnabled: boolean): Record<string, { label: string; value: string; ok: boolean }> {
   const mask = (v: string | undefined) => (v ? `configurada (…${v.slice(-4)})` : 'sin configurar');
   return {
     identidad: {
@@ -596,8 +599,8 @@ function integrationStatus(env: Env): Record<string, { label: string; value: str
       label: 'Asistente con IA (OpenRouter)',
       value: env.OPENROUTER_API_KEY
         ? `${env.OPENROUTER_MODEL}, clave ${mask(env.OPENROUTER_API_KEY)}, tope US$ ${env.CHAT_DAILY_BUDGET_USD}/día`
-        : 'Modo básico (sin clave)',
-      ok: Boolean(env.OPENROUTER_API_KEY),
+        : assistantAiEnabled ? 'OpenRouter en las preguntas públicas habilitadas de la demo' : 'Modo básico',
+      ok: assistantAiEnabled,
     },
     correo: {
       label: 'Correo',

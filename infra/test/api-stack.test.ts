@@ -114,14 +114,16 @@ it('configura Culqi en un endpoint privado de una zona y preserva la Lambda prin
   });
 });
 
-it('reutiliza el endpoint de Culqi para SES sin exponer la función ni el remitente', () => {
+it('reutiliza el endpoint de Culqi para SES y OpenRouter con permisos independientes', () => {
   const workerRole = 'arn:aws:iam::123456789012:role/SiaUnsch-demo-Worker-EventsWorkerServiceRole1234';
+  const openRouterSecret = 'arn:aws:secretsmanager:us-east-2:123456789012:secret:sia-unsch/demo/openrouter-ABCDEF';
   const template = Template.fromStack(new ApiStack(new App(), 'ApiSharedEndpoint', {
     env: { account: '123456789012', region: 'us-east-2' }, environmentName: 'demo', apiAssetPath: artifact,
     configureEnvironmentInLambda: true, publicAccess: true,
     culqiSandbox: { assetPath: artifact, secretArn: 'arn:aws:secretsmanager:us-east-2:123456789012:secret:sia-unsch/demo/culqi-sandbox-ABCDEF',
       vpcId: 'vpc-0123456789abcdef0', subnetId: 'subnet-0123456789abcdef0', apiSecurityGroupId: 'sg-0123456789abcdef0' },
     sesSandbox: { assetPath: artifact, workerRoleArn: workerRole },
+    openRouterDemo: { assetPath: artifact, secretArn: openRouterSecret },
   }));
   template.hasParameter('SesSandboxSender', { NoEcho: true, Default: Match.absent() });
   template.resourceCountIs('AWS::EC2::VPCEndpoint', 1);
@@ -131,6 +133,7 @@ it('reutiliza el endpoint de Culqi para SES sin exponer la función ni el remite
     PolicyDocument: { Statement: [
       { Action: 'lambda:InvokeFunction', Condition: { ArnEquals: { 'aws:PrincipalArn': Match.anyValue() } } },
       { Action: 'lambda:InvokeFunction', Condition: { ArnEquals: { 'aws:PrincipalArn': workerRole } } },
+      { Action: 'lambda:InvokeFunction', Condition: { ArnEquals: { 'aws:PrincipalArn': Match.anyValue() } } },
     ] },
   });
   template.hasResourceProperties('AWS::Lambda::Function', {
@@ -140,6 +143,15 @@ it('reutiliza el endpoint de Culqi para SES sin exponer la función ni el remite
   const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
   assert.match(policies, /ses:SendEmail/);
   assert.match(policies, /success@simulator\.amazonses\.com/);
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    Handler: 'lambda-openrouter-demo.handler', VpcConfig: Match.absent(), ReservedConcurrentExecutions: 1,
+    Environment: { Variables: { OPENROUTER_DEMO_SECRET_ARN: openRouterSecret } },
+  });
+  assert.ok(policies.includes(openRouterSecret));
+  template.hasResource('AWS::Logs::LogGroup', {
+    DeletionPolicy: 'RetainExceptOnCreate',
+    Properties: { LogGroupName: 'SiaUnsch-demo-Api-OpenRouterLogs', RetentionInDays: 7 },
+  });
 });
 
 it('configura los secretos de la demo en Lambda mediante parámetros enmascarados y sin permisos SSM', () => {

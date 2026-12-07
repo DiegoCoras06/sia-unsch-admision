@@ -8,7 +8,13 @@ export class OpenRouterProvider implements LlmProvider {
   readonly mode = 'ia' as const;
 
   constructor(
-    private readonly cfg: { apiKey: string; model: string; referer: string },
+    private readonly cfg: {
+      apiKey: string;
+      model: string;
+      referer: string;
+      maxOutputTokens?: number;
+      disableReasoning?: boolean;
+    },
     private readonly timeoutMs = 25_000,
   ) {}
 
@@ -27,10 +33,10 @@ export class OpenRouterProvider implements LlmProvider {
         body: JSON.stringify({
           model: this.cfg.model,
           messages: request.messages,
-          tools: request.tools,
-          tool_choice: 'auto',
+          ...(request.tools.length ? { tools: request.tools, tool_choice: 'auto' } : {}),
+          ...(this.cfg.disableReasoning ? { reasoning: { enabled: false } } : {}),
           temperature: 0.2,
-          max_tokens: 700,
+          max_tokens: this.cfg.maxOutputTokens ?? 700,
           usage: { include: true },
         }),
         signal: controller.signal,

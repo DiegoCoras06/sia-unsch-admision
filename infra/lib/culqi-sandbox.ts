@@ -12,7 +12,13 @@ export interface CulqiSandboxProps {
   readonly apiSecurityGroupId: string;
 }
 
-export function addCulqiSandbox(stack: Stack, api: Function, props: CulqiSandboxProps, ses?: { functionArn: string; workerRoleArn: string }) {
+export function addCulqiSandbox(
+  stack: Stack,
+  api: Function,
+  props: CulqiSandboxProps,
+  ses?: { functionArn: string; workerRoleArn: string },
+  openRouterArn?: string,
+) {
   const name = 'SiaUnsch-demo-Api-CulqiSandbox';
   if (!/^arn:aws:secretsmanager:us-east-2:\d{12}:secret:sia-unsch\/demo\/culqi-sandbox-[A-Za-z0-9]{6}$/.test(props.secretArn) ||
     !/^vpc-[a-f0-9]+$/.test(props.vpcId) || !/^subnet-[a-f0-9]+$/.test(props.subnetId) || !/^sg-[a-f0-9]+$/.test(props.apiSecurityGroupId)) {
@@ -44,10 +50,16 @@ export function addCulqiSandbox(stack: Stack, api: Function, props: CulqiSandbox
       Statement: [{ Effect: 'Allow', Principal: '*', Action: 'lambda:InvokeFunction', Resource: provider.functionArn,
         Condition: { ArnEquals: { 'aws:PrincipalArn': api.role!.roleArn } } },
       ...(ses ? [{ Effect: 'Allow', Principal: '*', Action: 'lambda:InvokeFunction', Resource: ses.functionArn,
-        Condition: { ArnEquals: { 'aws:PrincipalArn': ses.workerRoleArn } } }] : [])],
+        Condition: { ArnEquals: { 'aws:PrincipalArn': ses.workerRoleArn } } }] : []),
+      ...(openRouterArn ? [{ Effect: 'Allow', Principal: '*', Action: 'lambda:InvokeFunction', Resource: openRouterArn,
+        Condition: { ArnEquals: { 'aws:PrincipalArn': api.role!.roleArn } } }] : [])],
     },
   });
   api.addToRolePolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [provider.functionArn],
     conditions: { StringEquals: { 'aws:SourceVpce': endpoint.ref } } }));
+  if (openRouterArn) api.addToRolePolicy(new PolicyStatement({
+    actions: ['lambda:InvokeFunction'], resources: [openRouterArn],
+    conditions: { StringEquals: { 'aws:SourceVpce': endpoint.ref } },
+  }));
   new CfnOutput(stack, 'CulqiSandboxEndpointHost', { value: Fn.select(1, Fn.split(':', Fn.select(0, endpoint.attrDnsEntries))) });
 }

@@ -2,6 +2,23 @@
   "Version": "2012-10-17",
   "Statement": [
     {
+      "Sid": "InvokeOnlyOpenRouterFromDemoApi",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-OpenRouter",
+      "Condition": {
+        "ArnEquals": { "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-ApiFunctionCE271BD4-4GpykyOTjAYr" },
+        "StringEquals": { "aws:SourceVpce": "vpce-00a8c513a42b39e78" }
+      }
+    },
+    {
+      "Sid": "ReadOnlyOpenRouterDemoSecret",
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": "arn:aws:secretsmanager:us-east-2:601068118284:secret:sia-unsch/demo/openrouter-??????",
+      "Condition": { "ArnEquals": { "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-OpenRouter" } }
+    },
+    {
       "Sid": "InvokeOnlySesSandboxFromDemoWorker",
       "Effect": "Allow",
       "Action": "lambda:InvokeFunction",
