@@ -365,8 +365,9 @@ export class InscriptionPage {
   );
   protected readonly namesLocked = computed(() => this.lookupState() === 'found');
   protected readonly shouldVerifyDni = computed(() => {
-    const { documentType, documentNumber } = this.v();
-    return documentType === 'DNI' && /^\d{8}$/.test(documentNumber) && !SYNTHETIC_DNI_PATTERN.test(documentNumber);
+    const { documentType, documentNumber = '' } = this.v();
+    const dni = documentNumber.trim();
+    return documentType === 'DNI' && /^\d{8}$/.test(dni) && !SYNTHETIC_DNI_PATTERN.test(dni);
   });
   protected readonly label = (
     group: 'maritalStatus' | 'economicDependency' | 'preparation' | 'campuses',

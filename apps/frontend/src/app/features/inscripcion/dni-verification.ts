@@ -156,7 +156,7 @@ export class DniVerification {
     this.busy.set(true);
     try {
       const outcome = await firstValueFrom(
-        this.api.startIdentityVerification(this.documentNumber(), this.token()),
+        this.api.startIdentityVerification(this.documentNumber().trim(), this.token()),
       );
       if (!this.destroyed) window.location.assign(outcome.authorizationUrl);
     } catch (error) {
