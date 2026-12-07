@@ -61,6 +61,11 @@ if (identityPreview && !existsSync(path.join(identityAssetPath, 'lambda-identity
 }
 const culqiAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dist/culqi');
 const culqiSandbox = String(app.node.tryGetContext('enableCulqiSandbox')) === 'true';
+const sesSandbox = String(app.node.tryGetContext('enableSesSandbox')) === 'true';
+const sesAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dist/ses-sandbox');
+if (sesSandbox && !existsSync(path.join(sesAssetPath, 'lambda-ses-sandbox.mjs'))) {
+  throw new Error('Falta el paquete Lambda de SES sandbox. Ejecuta npm run build -w @sia/backend.');
+}
 if (culqiSandbox && !existsSync(path.join(culqiAssetPath, 'lambda-culqi.mjs'))) {
   throw new Error('Falta el paquete Lambda de Culqi. Ejecuta npm run build -w @sia/backend.');
 }
@@ -83,6 +88,7 @@ new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
     subnetId: String(app.node.tryGetContext('culqiEndpointSubnetId') ?? ''),
     apiSecurityGroupId: String(app.node.tryGetContext('culqiApiSecurityGroupId') ?? ''),
   } }),
+  ...(sesSandbox && { sesSandbox: { assetPath: sesAssetPath, workerRoleArn: String(app.node.tryGetContext('sesWorkerRoleArn') ?? '') } }),
 });
 
 new WebStack(app, `SiaUnsch-${environmentName}-Web`, {
@@ -106,4 +112,5 @@ new WorkerStack(app, `SiaUnsch-${environmentName}-Worker`, {
   createIsolatedDemoQueues,
   enableProcessing: enableWorkerProcessing,
   enableDemoMaintenance: String(app.node.tryGetContext('enableDemoMaintenance')) === 'true',
+  ...(sesSandbox && { sesSandboxEndpointId: String(app.node.tryGetContext('sesSandboxEndpointId') ?? '') }),
 });

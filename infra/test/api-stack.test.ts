@@ -114,6 +114,34 @@ it('configura Culqi en un endpoint privado de una zona y preserva la Lambda prin
   });
 });
 
+it('reutiliza el endpoint de Culqi para SES sin exponer la función ni el remitente', () => {
+  const workerRole = 'arn:aws:iam::123456789012:role/SiaUnsch-demo-Worker-EventsWorkerServiceRole1234';
+  const template = Template.fromStack(new ApiStack(new App(), 'ApiSharedEndpoint', {
+    env: { account: '123456789012', region: 'us-east-2' }, environmentName: 'demo', apiAssetPath: artifact,
+    configureEnvironmentInLambda: true, publicAccess: true,
+    culqiSandbox: { assetPath: artifact, secretArn: 'arn:aws:secretsmanager:us-east-2:123456789012:secret:sia-unsch/demo/culqi-sandbox-ABCDEF',
+      vpcId: 'vpc-0123456789abcdef0', subnetId: 'subnet-0123456789abcdef0', apiSecurityGroupId: 'sg-0123456789abcdef0' },
+    sesSandbox: { assetPath: artifact, workerRoleArn: workerRole },
+  }));
+  template.hasParameter('SesSandboxSender', { NoEcho: true, Default: Match.absent() });
+  template.resourceCountIs('AWS::EC2::VPCEndpoint', 1);
+  template.resourceCountIs('AWS::ApiGatewayV2::Route', 1);
+  template.resourceCountIs('AWS::SecretsManager::Secret', 0);
+  template.hasResourceProperties('AWS::EC2::VPCEndpoint', {
+    PolicyDocument: { Statement: [
+      { Action: 'lambda:InvokeFunction', Condition: { ArnEquals: { 'aws:PrincipalArn': Match.anyValue() } } },
+      { Action: 'lambda:InvokeFunction', Condition: { ArnEquals: { 'aws:PrincipalArn': workerRole } } },
+    ] },
+  });
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    Handler: 'lambda-ses-sandbox.handler', VpcConfig: Match.absent(),
+    Environment: { Variables: { SES_SANDBOX_FROM: { Ref: 'SesSandboxSender' } } },
+  });
+  const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
+  assert.match(policies, /ses:SendEmail/);
+  assert.match(policies, /success@simulator\.amazonses\.com/);
+});
+
 it('configura los secretos de la demo en Lambda mediante parámetros enmascarados y sin permisos SSM', () => {
   const template = Template.fromStack(
     new ApiStack(new App(), 'ApiDemo', {

@@ -15,6 +15,7 @@ import { createPrismaClient, type Db } from './shared/db/prisma.js';
 import { ConsoleEmailSender, FileEmailSender, type EmailSender } from './shared/email/email-sender.js';
 import { DemoMailbox } from './shared/email/demo-mailbox.js';
 import { SesEmailSender } from './shared/email/ses-email-sender.js';
+import { SesSandboxSender } from './shared/email/ses-sandbox-sender.js';
 import { Outbox } from './shared/events/outbox.js';
 import { SqsEventQueue, type EventQueue } from './shared/events/event-queue.js';
 import { errorHandler, handle, notFoundHandler, requestContext } from './shared/http/middleware.js';
@@ -113,10 +114,14 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
       : env.EMAIL_PROVIDER === 'console'
         ? new ConsoleEmailSender(logger)
         : new FileEmailSender(path.join(backendDir, '.dev-mail'), logger));
+  const limiter = new RateLimiter(db, clock);
+  const sandboxTransport = !overrides.email && env.SES_SANDBOX_ENDPOINT && env.SES_SANDBOX_SAMPLE && env.SES_SANDBOX_UNTIL
+    ? new SesSandboxSender(rawTransport, clock, limiter, env.SES_SANDBOX_SAMPLE, new Date(env.SES_SANDBOX_UNTIL), env.SES_SANDBOX_ENDPOINT)
+    : rawTransport;
   const sender =
     !overrides.email && env.DEMO_MAILBOX_KEY && env.DEMO_MAILBOX_UNTIL
-      ? new DemoMailbox(rawTransport, storage, clock, Buffer.from(env.DEMO_MAILBOX_KEY, 'hex'), new Date(env.DEMO_MAILBOX_UNTIL))
-      : rawTransport;
+      ? new DemoMailbox(sandboxTransport, storage, clock, Buffer.from(env.DEMO_MAILBOX_KEY, 'hex'), new Date(env.DEMO_MAILBOX_UNTIL))
+      : sandboxTransport;
   const transport: EmailSender = { send: (message) => circuits.execute('email', () => sender.send(message)) };
   logger.info(
     { provider: env.EMAIL_PROVIDER, region: env.EMAIL_PROVIDER === 'ses' ? env.SES_REGION : undefined },
@@ -132,7 +137,6 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
         : null;
   logger.info({ queue: eventQueue ? 'sqs' : 'local' }, 'Cola de eventos');
   const outbox = new Outbox(db, clock, logger, eventQueue, env.OUTBOX_DISPATCH_MODE === 'inline');
-  const limiter = new RateLimiter(db, clock);
   const audit = new AuditLog(db);
 
   if (env.APP_FIXED_NOW) logger.warn({ now: clock.now().toISOString() }, 'Reloj simulado activo (APP_FIXED_NOW)');

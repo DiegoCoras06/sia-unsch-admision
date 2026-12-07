@@ -1,8 +1,9 @@
 import path from 'node:path';
-import { CfnOutput, CfnParameter, Duration, Fn, Stack, Tags, type StackProps } from 'aws-cdk-lib';
+import { ArnFormat, CfnOutput, CfnParameter, Duration, Fn, Stack, Tags, type StackProps } from 'aws-cdk-lib';
 import { CfnSecurityGroup, CfnVPCEndpoint } from 'aws-cdk-lib/aws-ec2';
 import { Rule, RuleTargetInput, Schedule } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
+import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Architecture, Code, Function, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
@@ -18,6 +19,7 @@ export interface WorkerStackProps extends StackProps, LambdaRuntimeConfig {
   readonly enableProcessing?: boolean;
   readonly enableDemoMaintenance?: boolean;
   readonly createIsolatedDemoQueues?: boolean;
+  readonly sesSandboxEndpointId?: string;
 }
 
 /** Worker SQS. Puede crear colas exclusivas de la demo sin modificar las colas importadas. */
@@ -83,6 +85,16 @@ export class WorkerStack extends Stack {
     });
     connectLambda(this, this.worker, props, environment.S3_BUCKET);
     queue.grantSendMessages(this.worker);
+    if (props.sesSandboxEndpointId) {
+      if (!isolated || !props.enableProcessing || !/^vpce-[a-f0-9]+$/.test(props.sesSandboxEndpointId)) {
+        throw Error('SES sandbox requiere el Worker activo en la demo y el endpoint Lambda existente.');
+      }
+      this.worker.addToRolePolicy(new PolicyStatement({
+        actions: ['lambda:InvokeFunction'],
+        resources: [this.formatArn({ service: 'lambda', resource: 'function', resourceName: 'SiaUnsch-demo-Api-SesSandbox', arnFormat: ArnFormat.COLON_RESOURCE_NAME })],
+        conditions: { StringEquals: { 'aws:SourceVpce': props.sesSandboxEndpointId } },
+      }));
+    }
 
     if (isolated) {
       const vpc = new CfnParameter(this, 'DemoVpcId', { type: 'AWS::EC2::VPC::Id' });

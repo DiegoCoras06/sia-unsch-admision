@@ -54,6 +54,9 @@ const schema = z
     CHAT_DAILY_BUDGET_USD: z.coerce.number().nonnegative().default(1),
     CHAT_RETENTION_DAYS: z.coerce.number().int().positive().default(90),
     EMAIL_PROVIDER: z.enum(['file', 'console', 'ses']).default('file'),
+    SES_SANDBOX_ENDPOINT: z.string().regex(/^https:\/\/vpce-[a-z0-9-]+\.lambda\.us-east-2\.vpce\.amazonaws\.com$/).optional(),
+    SES_SANDBOX_SAMPLE: z.string().regex(/^activacion-999000(?:0[1-9]|[1-4]\d|50)@example\.invalid$/).optional(),
+    SES_SANDBOX_UNTIL: z.iso.datetime({ offset: true }).optional(),
     DEMO_MAILBOX_KEY: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
     DEMO_MAILBOX_UNTIL: z.iso.datetime({ offset: true }).optional(),
     EMAIL_FROM: z.string().default('Admisión UNSCH (proyecto académico) <no-reply@sia-unsch.local>'),
@@ -82,6 +85,9 @@ const schema = z
       'EMAIL_PROVIDER=ses requiere EMAIL_FROM con una dirección verificada en SES, p. ej. "Admisión UNSCH <tu-correo@dominio>" (y credenciales de AWS con permiso ses:SendEmail)',
     path: ['EMAIL_FROM'],
   })
+  .refine((e) => !(e.SES_SANDBOX_ENDPOINT || e.SES_SANDBOX_SAMPLE || e.SES_SANDBOX_UNTIL) || (
+    e.APP_ENV === 'demo' && e.EMAIL_PROVIDER === 'console' && Boolean(e.SES_SANDBOX_ENDPOINT && e.SES_SANDBOX_SAMPLE && e.SES_SANDBOX_UNTIL)
+  ), { message: 'SES sandbox requiere la demo y una identidad de prueba autorizada.', path: ['SES_SANDBOX_ENDPOINT'] })
   .refine(
     (e) =>
       (!e.DEMO_MAILBOX_KEY && !e.DEMO_MAILBOX_UNTIL) ||

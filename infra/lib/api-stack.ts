@@ -8,6 +8,7 @@ import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import type { Construct } from 'constructs';
 import { connectLambda, lambdaEnvironment, type LambdaRuntimeConfig } from './lambda-runtime.js';
 import { addCulqiSandbox, type CulqiSandboxProps } from './culqi-sandbox.js';
+import { addSesSandbox } from './ses-sandbox.js';
 
 export interface ApiStackProps extends StackProps, LambdaRuntimeConfig {
   readonly environmentName: string;
@@ -16,6 +17,7 @@ export interface ApiStackProps extends StackProps, LambdaRuntimeConfig {
   readonly demoWorkerEnabled?: boolean;
   readonly identityPreview?: { assetPath: string; secretArn: string; documentsBucket: string };
   readonly culqiSandbox?: CulqiSandboxProps;
+  readonly sesSandbox?: { assetPath: string; workerRoleArn: string };
 }
 
 export class ApiStack extends Stack {
@@ -50,9 +52,14 @@ export class ApiStack extends Stack {
       },
     });
     connectLambda(this, apiFunction, props, environment.S3_BUCKET);
+    if (props.sesSandbox && !props.culqiSandbox) throw Error('SES sandbox requiere el endpoint Lambda existente de Culqi.');
     if (props.culqiSandbox) {
       if (props.environmentName !== 'demo' || !props.configureEnvironmentInLambda) throw Error('Culqi sandbox requiere la demo configurada en Lambda.');
-      addCulqiSandbox(this, apiFunction, props.culqiSandbox);
+      const ses = props.sesSandbox && {
+        functionArn: addSesSandbox(this, props.sesSandbox.assetPath).functionArn,
+        workerRoleArn: props.sesSandbox.workerRoleArn,
+      };
+      addCulqiSandbox(this, apiFunction, props.culqiSandbox, ses);
     }
 
     const api = new HttpApi(this, 'HttpApi', { createDefaultStage: true });

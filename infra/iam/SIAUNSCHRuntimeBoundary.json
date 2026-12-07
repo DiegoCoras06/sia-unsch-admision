@@ -2,6 +2,26 @@
   "Version": "2012-10-17",
   "Statement": [
     {
+      "Sid": "InvokeOnlySesSandboxFromDemoWorker",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-SesSandbox",
+      "Condition": {
+        "ArnEquals": { "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Worker-EventsWorker240D50A7-as60EgY2Yq3i" },
+        "StringEquals": { "aws:SourceVpce": "vpce-00a8c513a42b39e78" }
+      }
+    },
+    {
+      "Sid": "SendOnlyToSesSimulatorFromDemoTransport",
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": "arn:aws:ses:us-east-2:601068118284:identity/*",
+      "Condition": {
+        "ArnEquals": { "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-SesSandbox" },
+        "ForAllValues:StringEquals": { "ses:Recipients": "success@simulator.amazonses.com" }
+      }
+    },
+    {
       "Sid": "InvokeOnlyCulqiSandboxFromDemoApi",
       "Effect": "Allow",
       "Action": "lambda:InvokeFunction",

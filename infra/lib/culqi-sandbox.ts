@@ -12,11 +12,14 @@ export interface CulqiSandboxProps {
   readonly apiSecurityGroupId: string;
 }
 
-export function addCulqiSandbox(stack: Stack, api: Function, props: CulqiSandboxProps) {
+export function addCulqiSandbox(stack: Stack, api: Function, props: CulqiSandboxProps, ses?: { functionArn: string; workerRoleArn: string }) {
   const name = 'SiaUnsch-demo-Api-CulqiSandbox';
   if (!/^arn:aws:secretsmanager:us-east-2:\d{12}:secret:sia-unsch\/demo\/culqi-sandbox-[A-Za-z0-9]{6}$/.test(props.secretArn) ||
     !/^vpc-[a-f0-9]+$/.test(props.vpcId) || !/^subnet-[a-f0-9]+$/.test(props.subnetId) || !/^sg-[a-f0-9]+$/.test(props.apiSecurityGroupId)) {
     throw Error('Configura el secreto dedicado y la red privada de Culqi sandbox.');
+  }
+  if (ses && !/^arn:aws:iam::\d{12}:role\/SiaUnsch-demo-Worker-EventsWorkerServiceRole[\w-]+$/.test(ses.workerRoleArn)) {
+    throw Error('SES sandbox requiere el rol de ejecución del Worker de la demo.');
   }
   const role = new Role(stack, 'CulqiSandboxRole', { roleName: `${name}Role`, assumedBy: new ServicePrincipal('lambda.amazonaws.com') });
   const logGroup = new LogGroup(stack, 'CulqiSandboxLogs', { logGroupName: `${name}Logs`, retention: RetentionDays.ONE_WEEK });
@@ -39,7 +42,9 @@ export function addCulqiSandbox(stack: Stack, api: Function, props: CulqiSandbox
     policyDocument: {
       Version: '2012-10-17',
       Statement: [{ Effect: 'Allow', Principal: '*', Action: 'lambda:InvokeFunction', Resource: provider.functionArn,
-        Condition: { ArnEquals: { 'aws:PrincipalArn': api.role!.roleArn } } }],
+        Condition: { ArnEquals: { 'aws:PrincipalArn': api.role!.roleArn } } },
+      ...(ses ? [{ Effect: 'Allow', Principal: '*', Action: 'lambda:InvokeFunction', Resource: ses.functionArn,
+        Condition: { ArnEquals: { 'aws:PrincipalArn': ses.workerRoleArn } } }] : [])],
     },
   });
   api.addToRolePolicy(new PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [provider.functionArn],
