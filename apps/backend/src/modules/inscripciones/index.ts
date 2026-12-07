@@ -33,6 +33,7 @@ export function createInscripcionesModule(deps: {
   frontendOrigin: string;
   /** Firma del QR de la ficha (spec 003, Historia 5). */
   fichaSecret: string;
+  syntheticOnly?: boolean;
   currentConsent?: () => Promise<{ version: string; textMarkdown: string }>;
 }) {
   const repo = new PrismaInscriptionRepository(deps.db);

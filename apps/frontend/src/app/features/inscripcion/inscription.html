@@ -234,8 +234,8 @@
                           }
                           @case ('unavailable') {
                             <span
-                              >No pudimos consultar RENIEC en este momento: escribe tus apellidos y
-                              nombres tal como figuran en tu DNI.</span
+                              >No se pudieron recuperar los datos del documento: escribe tus
+                              apellidos y nombres tal como figuran en tu DNI.</span
                             >
                           }
                           @case ('manual') {
@@ -252,6 +252,31 @@
                           }
                         }
                       </p>
+                      @if (verificationFailed()) {
+                        <p class="field-error" role="status">
+                          La verificación no se completó. Puedes escribir tus datos manualmente.
+                        </p>
+                      }
+                      @if (identityVerification(); as identity) {
+                        @if (shouldVerifyDni() && !verified()) {
+                          <app-dni-verification
+                            [documentNumber]="form.controls.documentNumber.value"
+                            [siteKey]="identity.captchaSiteKey"
+                          />
+                        }
+                        @if (shouldVerifyDni() && identity.syntheticRegistrationOnly) {
+                          <p class="field-note">
+                            Usa un DNI de prueba para registrar una inscripción en esta demo.
+                          </p>
+                        }
+                      }
+                      @if (verified(); as identity) {
+                        @if (identity.status === 'MATCHED' && identity.checkDigit) {
+                          <p class="field-note">
+                            Dígito verificador informado: {{ identity.checkDigit }}.
+                          </p>
+                        }
+                      }
                       @if (err('documentNumber'); as e) {
                         <p class="field-error" id="e-documentNumber">{{ e }}</p>
                       }

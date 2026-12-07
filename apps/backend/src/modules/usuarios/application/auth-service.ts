@@ -39,6 +39,7 @@ import {
   registerLoginFailure,
 } from '../domain/account-rules.js';
 import type { DocumentType, IdentityProvider, PasswordHasher } from '../domain/ports.js';
+import { SYNTHETIC_DNI_PATTERN } from './public-dni-verification.js';
 
 interface IdentityTokenPayload {
   documentType: DocumentType;
@@ -69,6 +70,7 @@ export interface AuthDeps {
   access: AccessService;
   hmacSecret: string;
   frontendOrigin: string;
+  syntheticOnly?: boolean;
 }
 
 /** Casos de uso de la spec 002, Historias 1–4 (registro, verificación, sesión y recuperación). */
@@ -199,6 +201,9 @@ export class AuthService {
       throw businessRule('IDENTITY_TOKEN_EXPIRED', 'Pasaron más de 10 minutos. Vuelve a verificar tu documento.');
     if (!identity)
       throw businessRule('IDENTITY_TOKEN_INVALID', 'La verificación de identidad no es válida. Vuelve a empezar.');
+    if (this.d.syntheticOnly && (identity.documentType !== 'DNI' || !SYNTHETIC_DNI_PATTERN.test(identity.documentNumber))) {
+      throw businessRule('DEMO_SYNTHETIC_ONLY', 'La demo acepta cuentas solo con DNI de prueba.');
+    }
 
     const consent = await this.d.persistence.consentDocument.findFirstOrThrow({ orderBy: { publishedAt: 'desc' } });
     if (input.consentVersion !== consent.version) {

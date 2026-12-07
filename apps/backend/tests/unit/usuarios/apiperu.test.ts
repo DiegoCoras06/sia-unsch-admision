@@ -8,7 +8,7 @@ afterEach(() => {
 const reply = (status: number, body: unknown) =>
   jest.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(body), { status }));
 
-describe('RENIEC con apiperu.dev', () => {
+describe('Consulta de DNI con ApiPeruDev', () => {
   it('consulta POST /dni con el token y autocompleta nombres y apellidos', async () => {
     const fetchMock = reply(200, {
       success: true,
@@ -18,6 +18,7 @@ describe('RENIEC con apiperu.dev', () => {
         nombres: 'ROSA MARIA',
         apellido_paterno: 'QUISPE',
         apellido_materno: 'HUAMAN',
+        nombre_completo: 'QUISPE HUAMAN ROSA MARIA',
         codigo_verificacion: 3,
       },
     });
@@ -29,10 +30,12 @@ describe('RENIEC con apiperu.dev', () => {
       paternalSurname: 'QUISPE',
       maternalSurname: 'HUAMAN',
       birthDate: '',
+      fullName: 'QUISPE HUAMAN ROSA MARIA',
+      checkDigit: '3',
     });
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('https://api.apiperu.dev/dni');
-    expect(init).toMatchObject({ method: 'POST', body: JSON.stringify({ dni: '44556677' }) });
+    expect(init).toMatchObject({ method: 'POST', redirect: 'error', body: JSON.stringify({ dni: '44556677' }) });
     expect((init as RequestInit).headers).toMatchObject({ Authorization: 'Bearer token-de-prueba' });
   });
 

@@ -54,6 +54,12 @@ const runtime = {
 };
 const createIsolatedDemoQueues = String(app.node.tryGetContext('createIsolatedDemoQueues')) === 'true';
 const enableWorkerProcessing = String(app.node.tryGetContext('enableWorkerProcessing')) === 'true';
+const identityEnabled = String(app.node.tryGetContext('enablePublicIdentityLookup')) === 'true';
+const identitySetting = (key: string) => String(app.node.tryGetContext(key) ?? '');
+const identityAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dist/identity');
+if (identityEnabled && !existsSync(path.join(identityAssetPath, 'lambda-identity.mjs'))) {
+  throw new Error('Falta el paquete de identidad. Ejecuta npm run build -w @sia/backend.');
+}
 
 new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
   ...stackConfig,
@@ -61,6 +67,23 @@ new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
   apiAssetPath,
   publicAccess: String(app.node.tryGetContext('enablePublicApi')) === 'true',
   demoWorkerEnabled: createIsolatedDemoQueues && enableWorkerProcessing,
+  ...(identityEnabled && {
+    publicIdentity: {
+      assetPath: identityAssetPath,
+      secretArn: identitySetting('identitySecretArn'),
+      settings: {
+        issuer: identitySetting('identityIssuer'),
+        authorizeUrl: identitySetting('identityAuthorizeUrl'),
+        tokenUrl: identitySetting('identityTokenUrl'),
+        jwksUrl: identitySetting('identityJwksUrl'),
+        clientId: identitySetting('identityClientId'),
+        dniClaim: identitySetting('identityDniClaim'),
+        requiredAcr: identitySetting('identityRequiredAcr'),
+        captchaSiteKey: identitySetting('identityCaptchaSiteKey'),
+        scope: identitySetting('identityScope'),
+      },
+    },
+  }),
 });
 
 new WebStack(app, `SiaUnsch-${environmentName}-Web`, {

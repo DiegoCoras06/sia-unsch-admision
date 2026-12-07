@@ -1,12 +1,20 @@
 export type DocumentType = 'DNI' | 'CE' | 'PASAPORTE';
 
 export type IdentityLookupResult =
-  | { kind: 'MATCHED'; firstNames: string; paternalSurname: string; maternalSurname: string; birthDate: string }
+  | {
+      kind: 'MATCHED';
+      firstNames: string;
+      paternalSurname: string;
+      maternalSurname: string;
+      birthDate: string;
+      fullName?: string;
+      checkDigit?: string;
+    }
   | { kind: 'NOT_MATCHED' }
   | { kind: 'EXPIRED' }
   | { kind: 'UNAVAILABLE' };
 
-/** Puerto del proveedor de identidad (ADR-007). La implementación de esta versión es simulada. */
+/** Puerto del proveedor de identidad (ADR-007). */
 export interface IdentityProvider {
   readonly simulated: boolean;
   readonly name: 'MOCK' | 'RENIEC';

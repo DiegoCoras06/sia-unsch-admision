@@ -26,7 +26,7 @@ import { createLogger } from './shared/telemetry/logger.js';
 import { createConfiguracionModule } from './modules/configuracion/index.js';
 import { createConvocatoriasModule } from './modules/convocatorias/index.js';
 import { createSeguridadModule } from './modules/seguridad/index.js';
-import { createIdentityProvider, createUsuariosModule } from './modules/usuarios/index.js';
+import { createIdentityProvider, createUsuariosModule, identityQuotaRoutes } from './modules/usuarios/index.js';
 import type { UsabilitySurveyService } from './modules/inscripciones/index.js';
 import { createInscripcionesModule } from './modules/inscripciones/index.js';
 import {
@@ -50,6 +50,7 @@ import { montarSwagger } from '../swagger/swagger.js';
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export interface AppOverrides {
+  isIdentityQuotaRequest?: () => boolean;
   clock?: Clock;
   db?: Db;
   email?: EmailSender;
@@ -202,6 +203,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
     access: seguridad.access,
     frontendOrigin: env.FRONTEND_ORIGIN,
     fichaSecret: `ficha-qr:${env.HMAC_SECRET}`,
+    syntheticOnly: env.APP_ENV === 'demo',
     // M02 se crea más abajo; la política vigente se consulta en cada inscripción.
     currentConsent: () => usuarios.auth.currentConsent(),
   });
@@ -271,6 +273,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
   );
   const usuarios = createUsuariosModule({
     identityProvider: identity,
+    syntheticOnly: env.APP_ENV === 'demo',
     db,
     clock,
     outbox,
@@ -470,6 +473,9 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
   api.use(configuracion.router);
   api.use(seguridad.router);
   api.use(usuarios.router);
+  if (overrides.isIdentityQuotaRequest) {
+    api.use(identityQuotaRoutes(overrides.isIdentityQuotaRequest, limiter, env.IDENTITY_DAILY_BUDGET));
+  }
   api.use(inscripciones.router);
   api.use(pagos.router);
   api.use(asistente.router);

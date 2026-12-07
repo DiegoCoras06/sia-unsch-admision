@@ -14,10 +14,11 @@ const schema = z
     JWT_SECRET: z.string().min(32),
     IDENTITY_TOKEN_SECRET: z.string().min(32),
     HMAC_SECRET: z.string().min(32),
-    // Consulta de DNI (RENIEC): 'mock' (identidades sintéticas) o 'apiperu' (apiperu.dev, con token).
+    // La demo pública usa el catálogo de muestra. La consulta autorizada utiliza otra Lambda.
     IDENTITY_PROVIDER: z.enum(['mock', 'apiperu']).default('mock'),
     APIPERU_TOKEN: z.string().min(8).optional(),
     APIPERU_URL: z.url().optional(),
+    IDENTITY_DAILY_BUDGET: z.coerce.number().int().min(1).max(10000).default(3),
     /** Ruta al certificado raíz de RDS (global-bundle.pem) para verificar SSL. */
     DB_SSL_CA: z.string().optional(),
     // Archivos privados (ADR-010): 'local' en desarrollo (apps/backend/.dev-storage) o 's3' (bucket privado).
@@ -92,6 +93,10 @@ const schema = z
   )
   .refine((e) => e.IDENTITY_PROVIDER !== 'apiperu' || e.APIPERU_TOKEN, {
     message: 'IDENTITY_PROVIDER=apiperu requiere APIPERU_TOKEN (token de apiperu.dev, sección «Api Tokens»)',
+    path: ['IDENTITY_PROVIDER'],
+  })
+  .refine((e) => e.APP_ENV !== 'demo' || (e.IDENTITY_PROVIDER === 'mock' && !e.APIPERU_TOKEN), {
+    message: 'La API de la demo requiere el proveedor sintético. El token se configura en la Lambda de identidad.',
     path: ['IDENTITY_PROVIDER'],
   })
   .refine((e) => e.PAYMENTS_PROVIDER !== 'culqi' || (e.CULQI_PUBLIC_KEY && e.CULQI_SECRET_KEY), {

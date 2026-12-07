@@ -28,6 +28,8 @@ import { ApiPeruIdentityProvider } from './infrastructure/apiperu-identity-provi
 
 export type { IdentityProvider, IdentityLookupResult } from './domain/ports.js';
 export { isMinor, applicantCodeFromSequence } from './domain/account-rules.js';
+export { identityQuotaRoutes, IDENTITY_QUOTA_PATH } from './presentation/identity-quota.js';
+export { SYNTHETIC_DNI_PATTERN } from './application/public-dni-verification.js';
 
 /** Elige el adaptador de identidad según la configuración (ADR-007). */
 export function createIdentityProvider(
@@ -53,6 +55,7 @@ export function createUsuariosModule(deps: {
   frontendOrigin: string;
   cookieSecure: boolean;
   identityProvider?: IdentityProvider;
+  syntheticOnly?: boolean;
   /** Panel (ADR-018): permiso por ruta y clave para cifrar el secreto TOTP. */
   guard: (permission: Permission) => RequestHandler;
   staffSecretKey: string;

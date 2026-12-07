@@ -13,6 +13,28 @@
       ]
     },
     {
+      "Sid": "ReadApiPeruSecretFromIdentityLookup",
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": "arn:aws:secretsmanager:us-east-2:601068118284:secret:sia-unsch/identity/apiperu-??????",
+      "Condition": {
+        "ArnEquals": {
+          "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-IdentityLookup"
+        }
+      }
+    },
+    {
+      "Sid": "AuthorizeIdentityLookupWithDemoApi",
+      "Effect": "Allow",
+      "Action": "execute-api:Invoke",
+      "Resource": "arn:aws:execute-api:us-east-2:601068118284:6cuitvvsg4/$default/POST/api/v1/internal/identity/quota",
+      "Condition": {
+        "ArnEquals": {
+          "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-IdentityLookup"
+        }
+      }
+    },
+    {
       "Sid": "LambdaManagedVpcInterfaces",
       "Effect": "Allow",
       "Action": [

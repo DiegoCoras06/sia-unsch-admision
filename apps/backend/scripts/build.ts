@@ -37,6 +37,12 @@ for (const target of ['api', 'worker']) {
   await copyRuntimeDependencies(runtimePackages, targetDir);
 }
 
+await build({
+  ...common,
+  entryPoints: [path.join(root, 'src', 'lambda-identity.ts')],
+  outfile: path.join(outdir, 'identity', 'lambda-identity.mjs'),
+});
+
 async function copyRuntimeDependencies(packages: string[], targetDir: string): Promise<void> {
   const visit = async (name: string, from: string, destination: string, ancestors: string[]): Promise<void> => {
     // Algunos paquetes de la cadena solo exponen un binario CLI. Busca en los mismos node_modules que Node.

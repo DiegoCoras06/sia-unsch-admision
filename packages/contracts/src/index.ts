@@ -280,6 +280,27 @@ export interface IdentityResultDto {
   unavailable?: boolean;
 }
 
+/** Rango reservado a las identidades académicas. */
+export const SYNTHETIC_DNI_PATTERN = /^999000(?:0[1-9]|[1-4]\d|50)$/;
+
+/** Datos efímeros de la consulta pública después de verificar la identidad. */
+export type VerifiedIdentityLookupDto =
+  | {
+      status: 'MATCHED';
+      documentNumber: string;
+      firstNames: string;
+      paternalSurname: string;
+      maternalSurname: string;
+      fullName?: string;
+      checkDigit?: string;
+    }
+  | { status: 'NOT_MATCHED' | 'UNAVAILABLE'; documentNumber: string };
+
+export interface IdentityVerificationConfigDto {
+  captchaSiteKey: string;
+  syntheticRegistrationOnly: boolean;
+}
+
 export interface InscriptionOptionsDto {
   callCode: string;
   /** true: la consulta de DNI usa identidades de prueba; false: RENIEC real. */

@@ -11,7 +11,7 @@ import { maskEmail } from '../../../shared/telemetry/logger.js';
 import type { ConvocatoriasQueries } from '../../convocatorias/index.js';
 import { DuplicateApplicationError, type InscriptionRepository } from './inscription-repository.js';
 import type { AccessService } from '../../seguridad/index.js';
-import { applicantCodeFromSequence, type IdentityProvider } from '../../usuarios/index.js';
+import { applicantCodeFromSequence, SYNTHETIC_DNI_PATTERN, type IdentityProvider } from '../../usuarios/index.js';
 import {
   CAMPUSES,
   ECONOMIC_DEPENDENCY,
@@ -130,6 +130,7 @@ export class InscriptionService {
       identity: IdentityProvider;
       convocatorias: ConvocatoriasQueries;
       access: AccessService;
+      syntheticOnly?: boolean;
       /** RF-13.09: política de tratamiento de datos vigente (la publica M02). */
       currentConsent?: () => Promise<{ version: string; textMarkdown: string }>;
     },
@@ -139,11 +140,9 @@ export class InscriptionService {
     return (await this.d.convocatorias.getCurrentCall()).code;
   }
 
-  /** Autocompletar nombres por DNI (sin dígito verificador, como el portal oficial). */
+  /** Autocompletado público de identidades sintéticas. El proveedor real exige verificación aparte. */
   async lookupIdentity(documentType: 'DNI' | 'CE', documentNumber: string, meta: RequestMeta) {
     await this.d.limiter.consume(`inscription-lookup:${meta.ipHash}`, 20, 3600);
-    const callCode = await this.callCode();
-    const alreadyRegistered = await this.d.repo.existsForDocument(callCode, documentType, documentNumber);
     const empty = {
       found: false,
       paternalSurname: null,
@@ -151,16 +150,18 @@ export class InscriptionService {
       firstNames: null,
       birthDate: null,
       simulated: this.d.identity.simulated,
-      alreadyRegistered,
+      alreadyRegistered: false,
     };
     if (documentType !== 'DNI') return empty;
     if (!/^\d{8}$/.test(documentNumber))
       throw validationError('El DNI debe tener 8 dígitos.', [{ field: 'documentNumber', issue: '8 dígitos' }]);
+    if (!this.d.identity.simulated || !SYNTHETIC_DNI_PATTERN.test(documentNumber)) return empty;
+    const alreadyRegistered = await this.d.repo.existsForDocument(await this.callCode(), documentType, documentNumber);
     const result = await this.d.identity.lookupDni(documentNumber);
     if (result.kind === 'EXPIRED')
       throw businessRule('DOCUMENT_EXPIRED', 'Tu DNI no está vigente. Renuévalo antes de inscribirte (Art. 17.2).');
-    if (result.kind === 'UNAVAILABLE') return { ...empty, unavailable: true };
-    if (result.kind !== 'MATCHED') return empty;
+    if (result.kind === 'UNAVAILABLE') return { ...empty, alreadyRegistered, unavailable: true };
+    if (result.kind !== 'MATCHED') return { ...empty, alreadyRegistered };
     await this.d.audit.record({
       actorUserId: null,
       action: 'identity.lookup',
@@ -208,6 +209,9 @@ export class InscriptionService {
 
   /** H1–H3: registrar la inscripción. */
   async register(input: InscriptionInput, meta: RequestMeta): Promise<InscriptionSummary> {
+    if (this.d.syntheticOnly && (input.documentType !== 'DNI' || !SYNTHETIC_DNI_PATTERN.test(input.documentNumber))) {
+      throw businessRule('DEMO_SYNTHETIC_ONLY', 'La demo acepta inscripciones solo con DNI de prueba.');
+    }
     await this.d.limiter.consume(`inscription:${meta.ipHash}`, 10, 3600);
     const now = this.d.clock.now();
     const call = await this.d.convocatorias.getCurrentCall();
@@ -313,7 +317,7 @@ export class InscriptionService {
       firstNames: input.firstNames.trim(),
     };
     let identityStatus: 'VERIFIED' | 'PENDING' = 'PENDING';
-    if (input.documentType === 'DNI') {
+    if (input.documentType === 'DNI' && this.d.identity.simulated && SYNTHETIC_DNI_PATTERN.test(input.documentNumber)) {
       const r = await this.d.identity.lookupDni(input.documentNumber);
       if (r.kind === 'EXPIRED') throw businessRule('DOCUMENT_EXPIRED', 'Tu DNI no está vigente (Art. 17.2).');
       if (r.kind === 'MATCHED') {

@@ -11,6 +11,7 @@ let artifact: string;
 before(() => {
   artifact = mkdtempSync(path.join(tmpdir(), 'sia-api-'));
   writeFileSync(path.join(artifact, 'lambda-api.mjs'), 'export const handler = async () => ({});');
+  writeFileSync(path.join(artifact, 'lambda-identity.mjs'), 'export const handler = async () => ({});');
 });
 after(() => rmSync(artifact, { recursive: true, force: true }));
 
@@ -36,6 +37,7 @@ it('expone Express por HTTP API y se conecta a los recursos existentes', () => {
     DefaultRouteSettings: { ThrottlingRateLimit: 10, ThrottlingBurstLimit: 20 },
   });
   template.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 7 });
+  template.resourceCountIs('AWS::Lambda::Function', 1);
   template.hasResourceProperties('AWS::Lambda::Function', {
     Handler: 'lambda-api.handler',
     Runtime: 'nodejs22.x',
@@ -60,6 +62,58 @@ it('expone Express por HTTP API y se conecta a los recursos existentes', () => {
   assert.match(policies, /ssm:GetParametersByPath/);
   assert.match(policies, /parameter\/sia-unsch\/demo\/\*/);
   assert.doesNotMatch(policies, /sqs:/);
+});
+
+it('activa explícitamente un Lambda aislado que solo puede leer un secreto y usar la ruta IAM interna', () => {
+  const secret = 'arn:aws:secretsmanager:us-east-2:123456789012:secret:sia-unsch/identity/apiperu-Jx682q';
+  const template = Template.fromStack(
+    new ApiStack(new App(), 'ApiIdentity', {
+      env: { account: '123456789012', region: 'us-east-2' },
+      environmentName: 'demo',
+      apiAssetPath: artifact,
+      publicAccess: true,
+      publicIdentity: {
+        assetPath: artifact,
+        secretArn: secret,
+        settings: {
+          issuer: 'https://identity.example.invalid',
+          authorizeUrl: 'https://identity.example.invalid/authorize',
+          tokenUrl: 'https://identity.example.invalid/token',
+          jwksUrl: 'https://identity.example.invalid/jwks',
+          clientId: 'sia-pruebas',
+          dniClaim: 'verified_dni',
+          requiredAcr: 'verified-dni',
+          captchaSiteKey: 'public-test-key',
+        },
+      },
+    }),
+  );
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'SiaUnsch-demo-IdentityLookup',
+    Handler: 'lambda-identity.handler',
+    VpcConfig: Match.absent(),
+    ReservedConcurrentExecutions: 1,
+    Environment: { Variables: { IDENTITY_PUBLIC_ENABLED: 'true', IDENTITY_SECRET_ARN: secret } },
+  });
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
+    RouteKey: 'POST /api/v1/internal/identity/quota',
+    AuthorizationType: 'AWS_IAM',
+  });
+  template.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+    RouteSettings: {
+      'POST /api/v1/identity/verification': { ThrottlingRateLimit: 1, ThrottlingBurstLimit: 2 },
+    },
+  });
+  const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
+  assert.match(policies, /secretsmanager:GetSecretValue/);
+  assert.ok(policies.includes(secret));
+  assert.match(policies, /\$default\/POST\/api\/v1\/internal\/identity\/quota/);
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
+    RouteKey: 'GET /api/v1/identity/verification/callback',
+  });
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'POST /api/v1/identity/verification/result' });
+  template.resourceCountIs('AWS::SecretsManager::Secret', 0);
+  template.resourceCountIs('AWS::EC2::NatGateway', 0);
 });
 
 it('configura los secretos de la demo en Lambda mediante parámetros enmascarados y sin permisos SSM', () => {

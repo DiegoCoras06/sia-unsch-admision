@@ -14,10 +14,13 @@ import { RouterLink } from '@angular/router';
 import type {
   ConsentDto,
   FeeQuoteDto,
+  IdentityVerificationConfigDto,
   InscriptionOptionsDto,
   InscriptionSummaryDto,
   OptionSummaryDto,
+  VerifiedIdentityLookupDto,
 } from '@sia/contracts';
+import { SYNTHETIC_DNI_PATTERN } from '@sia/contracts';
 import { startWith } from 'rxjs';
 import { AccountSession } from '../../core/account-session';
 import { ApiService, apiErrorCode, apiErrorDetails, apiErrorMessage } from '../../core/api.service';
@@ -27,6 +30,7 @@ import { UbigeoSelect } from '../../shared/ubigeo-select';
 import { InscriptionReceipt } from './inscription-receipt';
 import { UsabilitySurvey } from './usability-survey';
 import { PhotoCapture } from './photo-capture';
+import { DniVerification } from './dni-verification';
 
 /** Borrador local de la inscripción (RF-03.06): solo en este navegador, nunca en el servidor sin cuenta. */
 interface Draft {
@@ -222,6 +226,7 @@ const FIELD_TARGET: Record<string, string> = {
     RouterLink,
     UbigeoSelect,
     PhotoCapture,
+    DniVerification,
     InscriptionReceipt,
     UsabilitySurvey,
   ],
@@ -241,6 +246,9 @@ export class InscriptionPage {
     'idle' | 'loading' | 'found' | 'manual' | 'unavailable' | 'registered'
   >('idle');
   protected readonly simulated = signal(false);
+  protected readonly identityVerification = signal<IdentityVerificationConfigDto | null>(null);
+  protected readonly verified = signal<VerifiedIdentityLookupDto | null>(null);
+  protected readonly verificationFailed = signal(false);
   protected readonly submitting = signal(false);
   protected readonly submitted = signal(false);
   protected readonly serverError = signal<string | null>(null);
@@ -356,6 +364,10 @@ export class InscriptionPage {
       .join(' '),
   );
   protected readonly namesLocked = computed(() => this.lookupState() === 'found');
+  protected readonly shouldVerifyDni = computed(() => {
+    const { documentType, documentNumber } = this.v();
+    return documentType === 'DNI' && /^\d{8}$/.test(documentNumber) && !SYNTHETIC_DNI_PATTERN.test(documentNumber);
+  });
   protected readonly label = (
     group: 'maritalStatus' | 'economicDependency' | 'preparation' | 'campuses',
     key: string,
@@ -363,6 +375,7 @@ export class InscriptionPage {
 
   constructor() {
     this.api.inscriptionOptions().subscribe((o) => this.options.set(o));
+    this.api.identityVerification().subscribe({ next: (cfg) => this.identityVerification.set(cfg), error: () => undefined });
     void inject(AccountSession)
       .consent()
       .then((c) => this.consent.set(c))
@@ -438,6 +451,11 @@ export class InscriptionPage {
     this.form.controls.documentNumber.valueChanges.subscribe((raw) => {
       clearTimeout(lookupTimer);
       const doc = raw.trim();
+      if (this.verified() && this.verified()?.documentNumber !== doc) {
+        this.verified.set(null);
+        this.clearNames();
+        this.lookupState.set('idle');
+      }
       if (this.form.controls.documentType.value !== 'DNI' || !/^\d{8}$/.test(doc)) {
         if (this.lookupState() === 'found') this.clearNames();
         this.lookupState.set('idle');
@@ -446,6 +464,7 @@ export class InscriptionPage {
       lookupTimer = setTimeout(() => this.lookup(doc), 250);
     });
     this.form.controls.documentType.valueChanges.subscribe(() => {
+      this.verified.set(null);
       this.clearNames();
       this.lookupState.set(this.form.controls.documentType.value === 'CE' ? 'manual' : 'idle');
     });
@@ -458,6 +477,41 @@ export class InscriptionPage {
       if (this.draft()) return; // no se pisa un borrador anterior hasta que el postulante decida
       clearTimeout(draftTimer);
       draftTimer = setTimeout(() => this.saveDraft(), 1500);
+    });
+    this.restoreVerifiedIdentity();
+  }
+
+  private restoreVerifiedIdentity(): void {
+    const url = new URL(window.location.href);
+    const status = url.searchParams.get('verificacion');
+    if (!status) return;
+    url.searchParams.delete('verificacion');
+    window.history.replaceState(window.history.state, '', url);
+    if (status !== 'lista') {
+      this.verificationFailed.set(true);
+      return;
+    }
+    this.api.verifiedIdentity().subscribe({
+      next: (verified) => {
+        if (this.form.controls.documentNumber.dirty) return;
+        this.draftOff.set(true);
+        this.draft.set(null);
+        this.verified.set(verified);
+        this.form.controls.documentNumber.setValue(verified.documentNumber, { emitEvent: false });
+        this.form.updateValueAndValidity();
+        this.simulated.set(false);
+        if (verified.status !== 'MATCHED') {
+          this.lookupState.set('unavailable');
+          return;
+        }
+        this.form.patchValue({
+          firstNames: verified.firstNames,
+          paternalSurname: verified.paternalSurname,
+          maternalSurname: verified.maternalSurname,
+        });
+        this.lookupState.set('found');
+      },
+      error: () => this.verificationFailed.set(true),
     });
   }
 
@@ -476,6 +530,7 @@ export class InscriptionPage {
       consentAccepted: _c,
       ...values
     } = this.form.getRawValue();
+    if (this.identityVerification() && values.documentNumber && !SYNTHETIC_DNI_PATTERN.test(values.documentNumber)) return;
     if (
       !Object.values(values).some(
         (x) =>
@@ -524,9 +579,15 @@ export class InscriptionPage {
     });
 
   private lookup(dni: string): void {
+    if (!SYNTHETIC_DNI_PATTERN.test(dni)) {
+      if (this.lookupState() === 'found') this.clearNames();
+      this.lookupState.set('manual');
+      return;
+    }
     this.lookupState.set('loading');
     this.api.identityLookup('DNI', dni).subscribe({
       next: (r) => {
+        if (this.form.controls.documentNumber.value.trim() !== dni || this.form.controls.documentType.value !== 'DNI') return;
         this.simulated.set(r.simulated);
         if (r.alreadyRegistered) {
           this.lookupState.set('registered');
@@ -545,6 +606,7 @@ export class InscriptionPage {
         }
       },
       error: (e) => {
+        if (this.form.controls.documentNumber.value.trim() !== dni) return;
         this.lookupState.set('manual');
         this.serverError.set(apiErrorMessage(e));
       },
@@ -700,6 +762,11 @@ export class InscriptionPage {
       return;
     }
     const v = this.form.getRawValue();
+    if (this.identityVerification()?.syntheticRegistrationOnly &&
+      (v.documentType !== 'DNI' || !SYNTHETIC_DNI_PATTERN.test(v.documentNumber.trim()))) {
+      this.serverError.set('La demo acepta inscripciones solo con un DNI de prueba.');
+      return;
+    }
     this.submitting.set(true);
     this.api
       .register({

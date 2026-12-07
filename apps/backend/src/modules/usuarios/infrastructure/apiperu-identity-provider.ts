@@ -1,7 +1,7 @@
 import type { IdentityLookupResult, IdentityProvider } from '../domain/ports.js';
 
 /**
- * Consulta de DNI (RENIEC) con apiperu.dev (ADR-007, ADR-015):
+ * Consulta de DNI con el padrón reducido SUNAT y otras fuentes de ApiPeruDev (ADR-007, ADR-015):
  *   POST https://api.apiperu.dev/dni   { "dni": "12345678" }   con   Authorization: Bearer <token>
  *   200 → { success: true, code: "found", data: { nombres, apellido_paterno, apellido_materno, … } }
  *   404 → documento no encontrado · 503 → servicio no disponible (se puede reintentar)
@@ -28,6 +28,7 @@ export class ApiPeruIdentityProvider implements IdentityProvider {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ dni }),
+        redirect: 'error',
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (res.status === 404 || res.status === 422) return { kind: 'NOT_MATCHED' };
@@ -36,12 +37,17 @@ export class ApiPeruIdentityProvider implements IdentityProvider {
       const d = body.data ?? {};
       const text = (k: string) => (typeof d[k] === 'string' ? (d[k] as string).trim() : '');
       if (body.success === false || !text('nombres') || !text('apellido_paterno')) return { kind: 'NOT_MATCHED' };
+      if (d['numero'] !== undefined && String(d['numero']) !== dni) return { kind: 'UNAVAILABLE' };
+      const fullName = text('nombre_completo');
+      const checkDigit = String(d['codigo_verificacion'] ?? '');
       return {
         kind: 'MATCHED',
         firstNames: text('nombres'),
         paternalSurname: text('apellido_paterno'),
         maternalSurname: text('apellido_materno'),
         birthDate: '',
+        ...(fullName && { fullName }),
+        ...(/^\d$/.test(checkDigit) && { checkDigit }),
       };
     } catch {
       return { kind: 'UNAVAILABLE' };

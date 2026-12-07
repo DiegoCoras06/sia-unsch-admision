@@ -1,5 +1,7 @@
 # Registro de despliegue en AWS
 
+La [integración de verificación pública por DNI](IDENTIDAD-APIPERU.md) documenta la configuración opcional, los costos y la prueba autorizada.
+
 La [auditoría del despliegue integral](../../calidad/AUDITORIA-DESPLIEGUE-AWS.md#publicación-y-verificación-en-aws) documenta la ampliación del 5 de diciembre. El visor quedó publicado y la pila Worker quedó activa con sus dos colas exclusivas y un endpoint Interface de SQS. El registro siguiente conserva el historial de Api y Web.
 
 La [guía de presentación](../../calidad/DEMO-ACADEMICA-AWS.md) contiene la ventana temporal, el acceso de cada rol y la restauración del calendario.
