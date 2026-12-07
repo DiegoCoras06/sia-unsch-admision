@@ -4,7 +4,7 @@
 
 El módulo de pagos ya incorpora `CulqiGateway`, el puerto `PaymentGateway`, el flujo de Checkout en Angular y la reserva de cada intento antes de crear el cargo. La demo AWS usa actualmente la pasarela simulada. La Lambda principal permanece en subredes privadas para acceder a PostgreSQL y los endpoints privados disponibles corresponden a S3 y SQS.
 
-La opción propuesta conserva el formulario y las rutas de pago. Se añade una Lambda de pagos fuera de la VPC que reutiliza el adaptador Culqi y lee un secreto exclusivo de integración. La Lambda principal invoca esa función por un endpoint de interfaz del servicio Lambda en una zona de disponibilidad. La función externa carece de acceso a PostgreSQL y de una ruta pública. La autorización del postulante, la validación de montos, la reserva del intento, la conciliación y los cambios de estado permanecen en el monolito. [Invocación de Lambda desde una VPC](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-endpoints.html)
+El despliegue conserva el formulario y las rutas de pago. Una Lambda de pagos fuera de la VPC reutiliza el adaptador Culqi y lee un secreto exclusivo de integración. La Lambda principal invoca esa función por un endpoint de interfaz del servicio Lambda en una zona de disponibilidad. La función externa carece de acceso a PostgreSQL y de una ruta pública. La autorización del postulante, la validación de montos, la reserva del intento, la conciliación y los cambios de estado permanecen en el monolito. [Invocación de Lambda desde una VPC](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-endpoints.html)
 
 ```mermaid
 flowchart LR
@@ -70,12 +70,23 @@ Las llaves locales de prueba pasaron `GET /v2/charges?limit=1` con `HTTP 200` y 
 | Comprobación | Resultado observado |
 | --- | --- |
 | `cdk synth` y `cdk diff --method=template` | Un endpoint Lambda en una zona. Se añadieron la función externa, su rol, la política asociada, un grupo de seguridad y el grupo de logs. La API principal recibió código nuevo y la autorización acotada para invocar Culqi. La plantilla mantuvo la configuración de la función principal. |
-| Pila Api y configuración | `UPDATE_COMPLETE`. La configuración de la Lambda principal coincidió antes y después de CloudFormation. El operador activó después solo el adaptador sandbox. Salud y opciones de inscripción devolvieron `200`. |
-| Inscripción ordinaria de S/ 250,00 | Se creó desde Angular. Culqi Checkout aprobó la tarjeta de prueba, se comprobó el bloqueo `409` del reenvío y la ficha PDF respondió `200`. |
-| Reinscripción de S/ 180,00 | El primer intento se rechazó con la tarjeta oficial de prueba y la orden permaneció pendiente. |
+| Pila Api y configuración | `UPDATE_COMPLETE`. La configuración de la Lambda principal coincidió antes y después de CloudFormation. El operador activó después solo el adaptador sandbox. Salud y opciones de inscripción devolvieron `200`. El Worker confirmó conexión TLS a `sia_unsch_demo`. |
+| Inscripción ordinaria de S/ 250,00 | Se creó desde Angular. Culqi Checkout aprobó la tarjeta de prueba y el reenvío respondió `409`. El panel de admisión y la consulta en Angular mostraron `APTA`. La orden y la ficha devolvieron PDF válidos con `200`. La ficha se descargó desde el botón del formulario. |
+| Reinscripción de S/ 180,00 | El primer intento se rechazó con una tarjeta oficial de prueba y la orden permaneció pendiente. Un nuevo intento con tarjeta de aprobación quedó `AUTORIZADO`. El reenvío devolvió `409`, Angular mostró `APTA`, la orden y la ficha devolvieron PDF válidos con `200` y la ficha se descargó desde el formulario. |
+| Confirmación del proveedor | La aplicación confirmó desde la respuesta autenticada del cargo. Una solicitud de prueba al webhook no configurado devolvió `404`. |
 | ApiPeruDev | Se repitió la consulta autorizada en Angular. El segundo uso de la misma invitación devolvió `403`. El catálogo sintético y la captura manual siguieron disponibles. |
-| Pruebas y CI | 29 pruebas locales de pagos, Culqi y reinscripción. 17 pruebas de CDK. Backend, Frontend y E2E aprobados en GitHub Actions. [CI de `56866e5`](https://github.com/DiegoCoras06/sia-unsch-admision/actions/runs/47753653947) |
+| Pruebas y CI | 358 pruebas de Jest en 50 suites, con 92,37 % de cobertura de líneas y 79,40 % de ramas. 17 pruebas de CDK. Backend, Frontend y E2E aprobados en GitHub Actions. [CI de `56866e5`](https://github.com/DiegoCoras06/sia-unsch-admision/actions/runs/47753653947) · [CI de `6570954`](https://github.com/DiegoCoras06/sia-unsch-admision/actions/runs/47755316316) |
 
-Durante la validación, las consultas de estado del recibo y del verificador alcanzaron el límite de uso horario. Se amplió el intervalo en Angular para cubrir el ciclo del Worker con un máximo de seis consultas. Las reglas de limitación de la API permanecen vigentes.
+Durante la validación, las consultas de estado del recibo y del verificador alcanzaron el límite de uso horario. Se amplió el intervalo en Angular para cubrir el ciclo del Worker con un máximo de seis consultas. Las reglas de limitación de la API permanecen vigentes. CloudFormation publicó el ajuste en la distribución existente y el portal sirvió el nuevo build con `200`.
 
 El endpoint quedó disponible en una sola zona con DNS privado general desactivado. Se creó el **7 de diciembre a las 00:07, hora de Lima**. Para mantener siete días de operación, la ventana presupuestada termina el **14 de diciembre a las 00:07**. El endpoint sigue facturando por hora mientras esté aprovisionado. Pasar al simulador detiene las nuevas invocaciones de Culqi, pero no retira PrivateLink.
+
+Al cerrar las pruebas, el DNI sintético `99900048` seguía disponible para inscripción ordinaria y el caso `99900037` con código `27000058` seguía habilitado para una reinscripción de S/ 180,00. Esos casos se reservaron para la exposición.
+
+## Fases posteriores propuestas
+
+**Amazon SES.** Reutilizar `SesEmailSender`, el Worker y Transactional Outbox. Usar una función de transporte con permiso de envío limitado al remitente autorizado y reutilizar el endpoint Lambda mientras siga disponible. Verificar en Ohio el remitente y el destinatario de la demostración. Probar primero con el simulador de buzón de SES y después con el destinatario autorizado para activación y notificaciones. El costo incremental estimado es de **hasta US$0,02** para 100 envíos sin adjuntos, incluido el procesamiento marginal en Lambda y asumiendo que el endpoint permanece activo. [Sandbox de SES](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html) · [Tarifas](https://aws.amazon.com/ses/pricing/)
+
+**OpenRouter.** Reutilizar `LlmProvider`, el adaptador existente y la respuesta por reglas al alcanzar el límite. Mantener las herramientas y consultas a PostgreSQL en el monolito. Enviar a la función de transporte solo información pública del portal y preguntas sintéticas. Usar un secreto independiente y una llave con tope de **US$0,50** de consumo en OpenRouter. Estimar **hasta US$0,60 adicionales durante siete días** con el endpoint ya activo, incluidos aproximadamente US$0,10 de AWS. La estimación presupone saldo existente en OpenRouter. [Límites por llave](https://openrouter.ai/docs/api_reference/limits) · [Tarifas de Secrets Manager](https://aws.amazon.com/secrets-manager/pricing/)
+
+Ambos presupuestos requieren autorización independiente. Si el endpoint de Culqi ya se retiró, recalcular el costo de conectividad antes de crear recursos para otra fase.

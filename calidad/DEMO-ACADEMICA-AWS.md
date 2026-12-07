@@ -29,16 +29,16 @@ El buzón usa direcciones con formato `activacion-<DNI sintético>@example.inval
 
 Usar el DNI sintético `99900048` para la inscripción ordinaria y `99900049` con dígito verificador `5` para el alta de una cuenta en vivo. Evitar inscribir ambos antes de la exposición. Para el formulario de inscripción se puede usar lugar de nacimiento y residencia **Ayacucho → Huamanga → Ayacucho**, fecha de nacimiento `14/03/2008`, egreso `2025`, un colegio ficticio y el correo `activacion-99900048@example.invalid`. Elegir modalidad Ordinario y un programa que muestre vacantes. Como foto de prueba se puede seleccionar la [imagen local de ejemplo](../apps/frontend/public/img/escudo-unsch.jpg), que el formulario recorta. Como adjunto usar el [PDF sintético](../infra/demo/datos/documento-sintetico.pdf).
 
-En **Mi inscripción**, elegir **Pagar ahora → Pagar con tarjeta** dentro del recuadro **Pasarela simulada**. El pago genera una constancia ficticia. La confirmación de la inscripción y la habilitación de la ficha pueden tardar hasta que el Worker procese el evento. Consultar nuevamente después de un ciclo, aproximadamente un minuto.
+En **Mi inscripción**, elegir **Pagar ahora** y comprobar que se abre **Culqi en ambiente de pruebas**. Usar `review@culqi.com` y una tarjeta de la tabla oficial de sandbox. El recibo y la ficha se habilitan cuando el Worker procesa el evento de confirmación. Si se reactiva el simulador para la exposición, la misma pantalla muestra sus botones de prueba. [Guía de Culqi sandbox](../infra/demo/CULQI-SANDBOX.md#prueba-desde-el-navegador)
 
 ## Casos preparados
 
 | Caso | DNI sintético | Código | Uso durante la exposición |
 | --- | --- | --- | --- |
 | Exonerado que asistió | `99900031` | `27000033` | Expediente, pago, aula `A-101` y resultado «No admitido», 55,00 puntos |
-| Reinscripción creada | `99900031` | `27000066` | Reinscripción al Ordinario pendiente del pago simulado de S/ 180,00 |
+| Reinscripción comprobada | `99900031` | `27000066` | Reinscripción al Ordinario de S/ 180,00 pagada en Culqi sandbox con ficha descargada |
 | Exonerado ausente | `99900037` | `27000058` | Resultado «Ausente» y caso disponible para efectuar una reinscripción en vivo |
-| Inscripción ordinaria en vivo | `99900048` | Se genera al registrar | Inscripción, documento, pago simulado y ficha |
+| Inscripción ordinaria en vivo | `99900048` | Se genera al registrar | Inscripción, documento, pago sandbox y ficha |
 | Activación en vivo | `99900049` | Verificador `5` | Alta y activación desde Angular con el buzón privado |
 
 El [calendario aplicado](../infra/demo/calendario-ventana-demo.json) conserva las fechas exactas de la ventana. El Ordinario mantiene inscripción abierta hasta el 12 de diciembre a las 23:56 de Lima. Su horario de examen es independiente y la asignación de aulas del Ordinario todavía no se confirma. El [CSV de lectora](../infra/demo/datos/lectora-exo-demo.csv) es el que se importó en el examen EXO. Para la exposición, revisar el lote y la publicación existente desde el panel de Resultados.
@@ -46,7 +46,7 @@ El [calendario aplicado](../infra/demo/calendario-ventana-demo.json) conserva la
 ## Guion de presentación
 
 1. Abrir el portal en una ventana privada. Mostrar Programas, Cronograma y el reglamento en el visor. Destacar que los PDF públicos y los documentos privados tienen controles diferentes.
-2. Usar una identidad reservada para recorrer la inscripción del Ordinario. Seleccionar un programa con vacantes, adjuntar una foto de prueba y guardar la solicitud. Volver a **Mi inscripción** con DNI y código. Cargar un documento sintético, pagar en la pasarela simulada y descargar la ficha cuando se confirme la inscripción.
+2. Usar una identidad reservada para recorrer la inscripción del Ordinario. Seleccionar un programa con vacantes, adjuntar una foto de prueba y guardar la solicitud. Volver a **Mi inscripción** con DNI y código. Cargar un documento sintético, pagar con una tarjeta de prueba de Culqi y descargar la ficha cuando se confirme la inscripción.
 3. Abrir **Mi inscripción** con `99900031` y `27000033`. Comparar la vista del postulante con el dictamen del evaluador y su historial de observaciones y subsanación.
 4. Ingresar como coordinador para mostrar la distribución y luego consultar el aula `A-101` como postulante. Mostrar el cierre de asistencia y el registro del responsable desde su panel.
 5. Mostrar el lote CSV y la aprobación separada de resultados. Consultar los 55,00 puntos con `99900031` y `27000033`, y la condición de ausente con `99900037` y `27000058`. Con el segundo par se puede iniciar **Reinscripción al Ordinario** y crear una orden independiente por S/ 180,00.
