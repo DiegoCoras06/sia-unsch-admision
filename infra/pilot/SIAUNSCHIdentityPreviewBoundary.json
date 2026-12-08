@@ -1,0 +1,100 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadIdentityTokenOnlyFromIdentityPreview",
+      "Effect": "Allow",
+      "Action": "secretsmanager:GetSecretValue",
+      "Resource": "arn:aws:secretsmanager:us-east-2:601068118284:secret:sia-unsch/demo/apiperu-preview-??????",
+      "Condition": {
+        "ArnEquals": {
+          "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-IdentityPreview"
+        }
+      }
+    },
+    {
+      "Sid": "WriteOnlyIdentityPreviewLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": [
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Api-IdentityPreviewLogs",
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-demo-Api-IdentityPreviewLogs:*"
+      ]
+    },
+    {
+      "Sid": "ReadDemoAcademicWindow",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-demo/identity-tickets/academic-window.json"
+    },
+    {
+      "Sid": "UpdateDemoWindowConditionally",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-demo/identity-tickets/academic-window.json",
+      "Condition": {
+        "Null": {
+          "s3:if-match": "false"
+        }
+      }
+    },
+    {
+      "Sid": "CreateDemoMarkersConditionally",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-demo/identity-tickets/*",
+      "Condition": {
+        "StringEquals": {
+          "s3:if-none-match": "*"
+        }
+      }
+    },
+    {
+      "Sid": "ReadPilotAcademicWindowFromIdentityPreview",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-piloto/identity-access/academic-window.json",
+      "Condition": {
+        "ArnEquals": {
+          "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-IdentityPreview"
+        }
+      }
+    },
+    {
+      "Sid": "WritePilotAcademicWindowConditionallyFromIdentityPreview",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-piloto/identity-access/academic-window.json",
+      "Condition": {
+        "ArnEquals": {
+          "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-IdentityPreview"
+        },
+        "Null": {
+          "s3:if-match": "false"
+        }
+      }
+    },
+    {
+      "Sid": "CreatePilotAcademicMarkersFromIdentityPreview",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": [
+        "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-piloto/identity-access/academic-window.json",
+        "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-piloto/identity-access/academic-access-*",
+        "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-piloto/identity-access/academic-query-*"
+      ],
+      "Condition": {
+        "ArnEquals": {
+          "lambda:SourceFunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-IdentityPreview"
+        },
+        "StringEquals": {
+          "s3:if-none-match": "*"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,259 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CreateOnlyPilotRolesWithBoundary",
+      "Effect": "Allow",
+      "Action": "iam:CreateRole",
+      "Resource": [
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-ApiRuntime",
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-WorkerRuntime",
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-Web-*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::601068118284:policy/SIAUNSCHPilotRuntimeBoundary"
+        }
+      }
+    },
+    {
+      "Sid": "MaintainOnlyPilotRoles",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:GetRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:DeleteRole",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:TagRole",
+        "iam:UntagRole"
+      ],
+      "Resource": [
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-ApiRuntime",
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-WorkerRuntime",
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-Web-*"
+      ]
+    },
+    {
+      "Sid": "AttachOnlyLambdaManagedPolicies",
+      "Effect": "Allow",
+      "Action": [
+        "iam:AttachRolePolicy",
+        "iam:DetachRolePolicy"
+      ],
+      "Resource": [
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-ApiRuntime",
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-WorkerRuntime",
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-Web-*"
+      ],
+      "Condition": {
+        "ArnEquals": {
+          "iam:PolicyARN": [
+            "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
+            "arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "PassOnlyPilotRolesToLambda",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": [
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-ApiRuntime",
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-WorkerRuntime",
+        "arn:aws:iam::601068118284:role/SiaUnsch-pilot-Web-*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "lambda.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "SetOrRestoreOnlyIdentityPreviewBoundary",
+      "Effect": "Allow",
+      "Action": "iam:PutRolePermissionsBoundary",
+      "Resource": "arn:aws:iam::601068118284:role/SiaUnsch-demo-Api-IdentityPreviewRole",
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": [
+            "arn:aws:iam::601068118284:policy/SIAUNSCHIdentityPreviewBoundary",
+            "arn:aws:iam::601068118284:policy/SIAUNSCHRuntimeBoundary"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ManageOnlyPilotFunctions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:CreateFunction",
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetFunctionCodeSigningConfig",
+        "lambda:GetRuntimeManagementConfig",
+        "lambda:GetFunctionRecursionConfig",
+        "lambda:GetFunctionScalingConfig",
+        "lambda:ListTags",
+        "lambda:TagResource",
+        "lambda:UntagResource",
+        "lambda:UpdateFunctionCode",
+        "lambda:UpdateFunctionConfiguration",
+        "lambda:PutFunctionConcurrency",
+        "lambda:DeleteFunction",
+        "lambda:RemovePermission"
+      ],
+      "Resource": [
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-pilot-Api-*",
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-pilot-Web-*",
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-pilot-Worker-*"
+      ]
+    },
+    {
+      "Sid": "LinkGatewayToPilotApiAndSharedIdentity",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:AddPermission",
+        "lambda:GetPolicy"
+      ],
+      "Resource": [
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-pilot-Api-*",
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-IdentityPreview"
+      ],
+      "Condition": {
+        "StringEqualsIfExists": {
+          "lambda:Principal": "apigateway.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "LinkOnlyPilotWorkerToRules",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:AddPermission",
+        "lambda:GetPolicy"
+      ],
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-pilot-Worker-*",
+      "Condition": {
+        "StringEqualsIfExists": {
+          "lambda:Principal": "events.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "ManageOnlyPilotLogGroups",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:TagResource",
+        "logs:UntagResource",
+        "logs:ListTagsForResource",
+        "logs:GetDataProtectionPolicy",
+        "logs:DescribeIndexPolicies",
+        "logs:DeleteLogGroup"
+      ],
+      "Resource": [
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-pilot-Api-*",
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-pilot-Web-*",
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-pilot-Worker-*"
+      ]
+    },
+    {
+      "Sid": "ManageOnlyPilotQueues",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:CreateQueue",
+        "sqs:GetQueueUrl",
+        "sqs:GetQueueAttributes",
+        "sqs:SetQueueAttributes",
+        "sqs:ListQueueTags",
+        "sqs:TagQueue",
+        "sqs:UntagQueue",
+        "sqs:DeleteQueue"
+      ],
+      "Resource": [
+        "arn:aws:sqs:us-east-2:601068118284:sia-unsch-piloto-events",
+        "arn:aws:sqs:us-east-2:601068118284:sia-unsch-piloto-events-dlq"
+      ]
+    },
+    {
+      "Sid": "CreateMappingForOnlyPilotWorker",
+      "Effect": "Allow",
+      "Action": "lambda:CreateEventSourceMapping",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        },
+        "ArnLike": {
+          "lambda:FunctionArn": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-pilot-Worker-*"
+        }
+      }
+    },
+    {
+      "Sid": "MaintainOnlyTaggedPilotMappings",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:UpdateEventSourceMapping",
+        "lambda:DeleteEventSourceMapping"
+      ],
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:event-source-mapping:*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "sia-unsch-admision",
+          "aws:ResourceTag/Environment": "pilot"
+        }
+      }
+    },
+    {
+      "Sid": "ManageOnlyPilotRules",
+      "Effect": "Allow",
+      "Action": [
+        "events:PutRule",
+        "events:PutTargets",
+        "events:DescribeRule",
+        "events:ListTargetsByRule",
+        "events:TagResource",
+        "events:UntagResource",
+        "events:ListTagsForResource",
+        "events:RemoveTargets",
+        "events:DeleteRule"
+      ],
+      "Resource": [
+        "arn:aws:events:us-east-2:601068118284:rule/SiaUnsch-pilot-Worker-PublishOutbox*",
+        "arn:aws:events:us-east-2:601068118284:rule/SiaUnsch-pilot-Worker-NotifyAndPublishResults*"
+      ]
+    },
+    {
+      "Sid": "TagOnlyPilotDefaultStageAtCreation",
+      "Effect": "Allow",
+      "Action": "apigateway:TagResource",
+      "Resource": "arn:aws:apigateway:us-east-2::/apis/*/stages",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "sia-unsch-admision",
+          "aws:RequestTag/Environment": "pilot"
+        }
+      }
+    },
+    {
+      "Sid": "MaintainTaggedPilotHttpApi",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:PATCH",
+        "apigateway:DELETE"
+      ],
+      "Resource": "arn:aws:apigateway:us-east-2::/apis/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "sia-unsch-admision",
+          "aws:ResourceTag/Environment": "pilot"
+        }
+      }
+    }
+  ]
+}

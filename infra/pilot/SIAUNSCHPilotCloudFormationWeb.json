@@ -1,0 +1,78 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvokeOnlyPilotWebCustomResources",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-pilot-Web-Custom*"
+    },
+    {
+      "Sid": "PublishOnlyPilotAngularCli",
+      "Effect": "Allow",
+      "Action": "lambda:PublishLayerVersion",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:layer:SiaUnsch-pilot-Web-AngularCli"
+    },
+    {
+      "Sid": "ReadOrRetireOnlyPilotAngularCliVersions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetLayerVersion",
+        "lambda:DeleteLayerVersion"
+      ],
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:layer:SiaUnsch-pilot-Web-AngularCli:*"
+    },
+    {
+      "Sid": "ManageOnlyPilotWebBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:PutEncryptionConfiguration",
+        "s3:PutBucketPolicy",
+        "s3:PutBucketOwnershipControls",
+        "s3:PutBucketTagging",
+        "s3:TagResource",
+        "s3:GetBucket*",
+        "s3:GetAccelerateConfiguration",
+        "s3:GetAnalyticsConfiguration",
+        "s3:GetEncryptionConfiguration",
+        "s3:GetIntelligentTieringConfiguration",
+        "s3:GetInventoryConfiguration",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetMetricsConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:ListBucket",
+        "s3:ListTagsForResource",
+        "s3:DeleteBucketPolicy",
+        "s3:DeleteBucket"
+      ],
+      "Resource": "arn:aws:s3:::siaunsch-pilot-web-*"
+    },
+    {
+      "Sid": "ManageOnlyPilotSpaRewrite",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:PublishFunction",
+        "cloudfront:UpdateFunction",
+        "cloudfront:DescribeFunction",
+        "cloudfront:GetFunction",
+        "cloudfront:ListTagsForResource",
+        "cloudfront:TagResource"
+      ],
+      "Resource": "arn:aws:cloudfront::601068118284:function/us-east-2SiaUnschpilotWebSpaRewrite*"
+    },
+    {
+      "Sid": "UpdateOnlyTaggedPilotDistribution",
+      "Effect": "Allow",
+      "Action": "cloudfront:UpdateDistribution",
+      "Resource": "arn:aws:cloudfront::601068118284:distribution/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "sia-unsch-admision",
+          "aws:ResourceTag/Environment": "pilot"
+        }
+      }
+    }
+  ]
+}

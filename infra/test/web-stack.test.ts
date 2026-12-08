@@ -27,6 +27,14 @@ const synth = () => {
 };
 
 describe('WebStack CloudFront', () => {
+  it('aísla la capa del publicador y la retención de logs para el piloto', () => {
+    const template = Template.fromStack(new WebStack(new App(), 'SiaUnsch-pilot-Web', {
+      environmentName: 'pilot',
+      frontendAssetPath: assets,
+    }));
+    template.hasResourceProperties('AWS::Lambda::LayerVersion', { LayerName: 'SiaUnsch-pilot-Web-AngularCli' });
+    template.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 7 });
+  });
   it('mantiene S3 privado, cifrado y accesible únicamente mediante OAC', () => {
     const template = synth();
     template.resourceCountIs('AWS::CloudFront::OriginAccessControl', 1);

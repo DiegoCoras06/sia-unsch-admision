@@ -189,7 +189,8 @@
       "Resource": "arn:aws:cloudfront::601068118284:distribution/*",
       "Condition": {
         "StringEquals": {
-          "aws:ResourceTag/Project": "sia-unsch-admision"
+          "aws:ResourceTag/Project": "sia-unsch-admision",
+          "aws:ResourceTag/Environment": "pilot"
         },
         "ArnLike": {
           "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-Web-*"

@@ -2,7 +2,7 @@ import { ArnFormat, CfnOutput, CfnParameter, Duration, Stack, Tags, type StackPr
 import { CfnStage, HttpApi, HttpMethod, PayloadFormatVersion } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpIamAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
-import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
+import { CfnRole, PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { Architecture, Code, Function, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import type { Construct } from 'constructs';
@@ -83,7 +83,10 @@ export class ApiStack extends Stack {
       addCulqiSandbox(this, apiFunction, props.culqiSandbox, ses, openRouter?.functionArn);
     }
 
-    const api = new HttpApi(this, 'HttpApi', { createDefaultStage: true });
+    const api = new HttpApi(this, 'HttpApi', {
+      createDefaultStage: true,
+      ...(pilot && { apiName: 'SiaUnsch-pilot-Api' }),
+    });
     if (props.environmentName === 'demo' || pilot) {
       const defaultStage = api.defaultStage!.node.defaultChild as CfnStage;
       // CloudFormation skipped the failed stage during recovery. Keep the replacement's logical ID stable.
@@ -175,6 +178,12 @@ export class ApiStack extends Stack {
     const role = new Role(this, 'IdentityPreviewRole', {
       roleName: `${base}Role`, assumedBy: new ServicePrincipal('lambda.amazonaws.com'),
     });
+    if (config.pilotAcademic) {
+      const identityBoundary = this.formatArn({ service: 'iam', region: '', resource: 'policy',
+        resourceName: 'SIAUNSCHIdentityPreviewBoundary' });
+      // Keep the stack boundary on its other roles. The existing identity role alone gains the pilot scope.
+      (role.node.defaultChild as CfnRole).addPropertyOverride('PermissionsBoundary', identityBoundary);
+    }
     const logGroup = new LogGroup(this, 'IdentityPreviewLogs', {
       logGroupName: `${base}Logs`, retention: RetentionDays.ONE_WEEK,
     });

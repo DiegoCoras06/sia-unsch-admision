@@ -24,6 +24,7 @@ import {
   type BehaviorOptions,
 } from 'aws-cdk-lib/aws-cloudfront';
 import { HttpOrigin, S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
+import { CfnLayerVersion } from 'aws-cdk-lib/aws-lambda';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { Bucket, BucketEncryption, ObjectOwnership, BlockPublicAccess } from 'aws-cdk-lib/aws-s3';
 import { BucketDeployment, Source } from 'aws-cdk-lib/aws-s3-deployment';
@@ -65,6 +66,7 @@ export class WebStack extends Stack {
     Tags.of(this).add('Environment', props.environmentName);
     Tags.of(this).add('ManagedBy', 'aws-cdk');
     const isDemo = props.environmentName === 'demo';
+    const isPilot = props.environmentName === 'pilot';
 
     this.webBucket = new Bucket(this, 'WebBucket', {
       blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
@@ -260,17 +262,24 @@ export class WebStack extends Stack {
         : {}),
     });
 
-    new BucketDeployment(this, 'DeployAngular', {
+    const publisher = new BucketDeployment(this, 'DeployAngular', {
       sources: [Source.asset(props.frontendAssetPath)],
       destinationBucket: this.webBucket,
       distribution: this.distribution,
       distributionPaths: ['/*'],
       prune: true,
-      ...(isDemo && {
+      ...((isDemo || isPilot) && {
         logGroup: new LogGroup(this, 'PortalDeployLogs', { retention: RetentionDays.ONE_WEEK }),
+      }),
+      ...(isDemo && {
         retainOnDelete: false,
       }),
     });
+    if (isPilot) {
+      const layer = publisher.node.tryFindChild('AwsCliLayer')?.node.defaultChild;
+      if (!(layer instanceof CfnLayerVersion)) throw new Error('No se encontró la capa del publicador del piloto.');
+      layer.layerName = 'SiaUnsch-pilot-Web-AngularCli';
+    }
 
     new CfnOutput(this, 'WebBucketName', { value: this.webBucket.bucketName });
     new CfnOutput(this, 'DistributionId', { value: this.distribution.distributionId });
