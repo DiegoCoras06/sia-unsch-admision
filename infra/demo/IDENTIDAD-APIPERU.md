@@ -1,6 +1,6 @@
 # Autocompletado controlado de DNI en AWS
 
-La inscripción pública en `/inscripcion` conserva el catálogo de 50 DNI de prueba y la escritura manual. Una invitación académica permite al titular abrir una sesión en el mismo formulario. La invitación dura cinco minutos y se canjea una sola vez. La sesión dura diez minutos y admite la consulta inicial y una consulta adicional del mismo DNI. La vista previa muestra los resultados sin guardar una inscripción. La API de la demo acepta nuevas inscripciones y cuentas únicamente con DNI sintéticos.
+La inscripción pública en `/inscripcion` conserva el catálogo de 50 DNI de ejemplo y la escritura manual. El acceso académico se habilita en una ventana privada con un cupo común. El titular activa su sesión antes de entrar al formulario. En la inscripción, los ocho dígitos disparan la consulta automática y el DNI debe coincidir con el autorizado. La sesión admite hasta dos consultas, sigue activa al recargar y vence cuando se cierra la ventana. La vista previa muestra los resultados sin guardar una inscripción. La API de la demo acepta nuevas inscripciones y cuentas con DNI sintéticos.
 
 La consulta devuelve nombres y apellidos y, cuando ApiPeruDev los informa, el nombre completo y el dígito verificador. La consulta de este proveedor usa el padrón reducido de SUNAT y otras fuentes públicas. El formulario permite escribir los campos manualmente si no hay coincidencia o el proveedor falla. [Contrato de consulta DNI](https://docs.apiperu.dev/referencia/consultar-dni/)
 
@@ -24,18 +24,18 @@ node .\infra\demo\apiperu-preview-operator.mjs prepare-secret
 
 ```mermaid
 flowchart LR
-  Admin[Operador autorizado por IAM] -->|Emite invitación cifrada| Identity[Lambda de vista previa]
-  Applicant[Formulario Angular] -->|HTTPS y consentimiento| Gateway[CloudFront y API Gateway existentes]
+  Admin[Operador autorizado por IAM] -->|Abre ventana y emite código| Identity[Lambda de vista previa]
+  Applicant[Formulario Angular] -->|HTTPS y cookie de sesión| Gateway[CloudFront y API Gateway existentes]
   Gateway -->|Ruta POST de vista previa| Identity
   Gateway -->|Resto de rutas| Api[Monolito modular existente]
-  Identity -->|Escritura condicional de marcador vacío| S3[S3 privado existente]
+  Identity -->|Cupo compartido y marcadores vacíos| S3[S3 privado existente]
   Identity -->|Lee un secreto| SM[Secrets Manager]
   Identity -->|Consulta HTTPS del DNI autorizado| External[ApiPeruDev]
 ```
 
-El operador confirma que posee el consentimiento del titular. La emisión requiere `lambda:InvokeFunction` sobre la nueva función y el controlador distingue esa invocación de un evento HTTP. La invitación cifrada circula en el fragmento de la URL y Angular la retira de la barra de direcciones. El canje usa una escritura condicional en `sia-unsch-demo/identity-tickets/`, sin DNI, token ni nombres en el marcador. La consulta evita registros de proveedor y de PII, conserva `Cache-Control: no-store` y se ejecuta fuera de la VPC. [Escrituras condicionales de S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html) · [Conectividad de Lambda](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html)
+El operador verifica la titularidad y confirma el consentimiento. Abrir la ventana y emitir un código requiere `lambda:InvokeFunction` sobre la Lambda de identidad. El titular canjea el código una vez antes de entrar al formulario. El servidor emite una cookie `HttpOnly`, `Secure` y `SameSite=Strict` que permite recargar la página. El DNI se verifica contra un HMAC dentro de la credencial cifrada. El cupo se descuenta mediante `If-Match` antes de llamar a ApiPeruDev. Los marcadores de uso son objetos vacíos. El objeto `academic-window.json` contiene el identificador de ventana, el vencimiento y el saldo. El flujo evita escribir nombres en PostgreSQL, borradores, URLs y logs. [Escrituras condicionales de S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html) · [Cookies de API Gateway HTTP](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html)
 
-Usar [SIAUNSCHDemoIdentityPreviewOperator](../iam/SIAUNSCHDemoIdentityPreviewOperator.json) en `SIAUNSCHDeploymentRole`. El [límite de ejecución](../iam/SIAUNSCHRuntimeBoundary.json) permite la lectura del secreto solo a `SiaUnsch-demo-Api-IdentityPreview`. El rol de ejecución declara únicamente el secreto, los logs de la función y el prefijo de marcadores. API Gateway reutiliza su etapa actual. La infraestructura de identidad queda desactivada en CDK salvo que se configure explícitamente.
+Usar [SIAUNSCHDemoIdentityPreviewOperator](../iam/SIAUNSCHDemoIdentityPreviewOperator.json) en `SIAUNSCHDeploymentRole`. El [límite de ejecución](../iam/SIAUNSCHRuntimeBoundary.json) permite a `SiaUnsch-demo-Api-IdentityPreview` leer su secreto. La política de la función conserva la escritura condicional de marcadores y permite leer y actualizar condicionalmente el único objeto de cupo. API Gateway reutiliza su etapa y ruta actuales. `APP_ENV=demo` permanece en la API principal.
 
 Actualizar la política insertada [SIAUNSCHDemoIdentityPreviewMaintenance](../iam/SIAUNSCHDemoIdentityPreviewMaintenance.json) del rol de ejecución de CloudFormation `cdk-hnb659fds-cfn-exec-role-601068118284-us-east-2`. La configuración y el código solo pueden actualizarse en `SiaUnsch-demo-Api-IdentityPreview`. Si falta `lambda:UpdateFunctionCode` y Api queda en `UPDATE_ROLLBACK_FAILED`, aplicar el permiso, continuar la reversión sin omitir recursos y esperar `UPDATE_ROLLBACK_COMPLETE` antes de volver a crear el conjunto de cambios de Api. Publicar Angular después de validar la API.
 
@@ -44,28 +44,26 @@ Actualizar la política insertada [SIAUNSCHDemoIdentityPreviewMaintenance](../ia
 1. Compilar contratos, backend y Angular. Mantener el contexto de la demo y pasar `enableIdentityPreview=true`, `identityPreviewSecretArn=<ARN>` e `identityPreviewBucket=admision-unsch-documentos-2027`.
 2. Ejecutar `cdk synth` y `cdk diff --method=template`. Verificar que la API existente permanece en su pila, que el nuevo recurso de identidad carece de configuración de VPC y que el resto del cambio se limita a la actualización de código y publicación de Angular previstas.
 3. Al actualizar Api, pasar `--parameters SiaUnsch-demo-Api:IdentityPreviewOrigin=https://d1rbkzu153dwg3.cloudfront.net`. Comprobar el valor en CloudFormation. El parámetro `IdentityPreviewOrigin` solo configura la Lambda de identidad. `FrontendOrigin` pertenece a la Lambda principal y se conserva durante este despliegue.
-4. Validar primero `/api/v1/health/ready` y una identidad sintética en `/inscripcion`. Confirmar que la ruta de vista previa rechaza solicitudes sin invitación. Emitir una invitación para el DNI autorizado por vía IAM y comprobar en Angular la presencia de los campos y el rechazo del segundo canje. Conservar solo estados de respuesta, sin capturas de los datos personales. Retirar el archivo temporal DPAPI local una vez completada la prueba.
+4. Validar primero `/api/v1/health/ready` y una identidad sintética en `/inscripcion`. Abrir el acceso académico y comprobar en Angular que rechaza consultas sin sesión, un segundo canje del mismo código y un DNI diferente al vinculado. Con el titular presente, verificar el autocompletado antes y después de recargar. Conservar solo estados y resultados de las comprobaciones, sin capturas de datos personales.
 
 ## Demostración con el titular
 
-En PowerShell, desde el repositorio y con el perfil `sia-unsch-deploy` configurado, ejecuta:
+El operador abre una sola ventana desde PowerShell con el perfil `sia-unsch-deploy`. El cupo debe ser menor o igual al saldo que muestra el panel de ApiPeruDev. Puede usar un límite inferior para reservar capacidad de otras pruebas.
 
 ```powershell
-.\infra\demo\Open-ApiPeruDemo.ps1
+.\infra\demo\Open-ApiPeruDemo.ps1 -Cupo 10 -Minutos 60
 ```
 
-1. El titular escribe `SI` y su propio DNI en la terminal enmascarada. El operador confirma que está entregando el enlace al titular. El comando usa la Lambda y el secreto ya configurados en AWS.
-2. En el formulario, el titular marca el consentimiento y escribe su DNI. Al llegar a ocho dígitos se inicia la consulta y se completan los nombres y apellidos. Si escribe primero el DNI, la consulta se inicia al marcar el consentimiento.
-3. Si ApiPeruDev falla temporalmente, usa **Reintentar consulta** en la misma sesión. También se puede volver a escribir el mismo DNI durante esos diez minutos. Si escribe otro DNI al abrir la sesión, la invitación se consume y el servidor rechaza la consulta.
-4. Cierra la vista al terminar. Abre una nueva ventana con un DNI sintético, por ejemplo `99900047`, para mostrar la inscripción, los pagos y los demás módulos.
-
-Si el titular usa otro equipo, agrega `-CopiarEnlace` y entrégale el enlace en privado mientras esté vigente. El script mantiene el DNI fuera del historial de comandos y el enlace fuera de la salida de la terminal. Limpiar el portapapeles al terminar.
+1. Tras verificar el DNI y el consentimiento, el operador ejecuta `.\infra\demo\Open-ApiPeruDemo.ps1` una vez por titular. Confirma `SI` y usa la entrada enmascarada. El comando copia al portapapeles un código personal de un solo uso.
+2. El titular abre el [enlace común de acceso académico](https://d1rbkzu153dwg3.cloudfront.net/inscripcion?acceso=academico&ngsw-bypass=1), canjea el código en la pantalla de acceso y entra al formulario. Puede recargar la página durante la ventana.
+3. El titular escribe sus ocho dígitos. Angular completa nombres y apellidos si ApiPeruDev encuentra el DNI. Ante un fallo temporal puede usar **Reintentar consulta**. El cupo contabiliza intentos de salida al proveedor, incluso cuando el proveedor falla. La captura manual sigue disponible.
+4. Al terminar, el operador ejecuta `.\infra\demo\Open-ApiPeruDemo.ps1 -Cerrar` para revocar la ventana y sus sesiones. El catálogo de ejemplo sigue disponible en la ruta pública para demostrar el registro y los pagos con datos ficticios.
 
 ## Diferencias con la versión local original
 
 - Antes de `7db1c09`, Angular enviaba el DNI a Express al escribir ocho dígitos. Con `IDENTITY_PROVIDER=apiperu`, el backend local consultaba ApiPeruDev directamente.
 - La configuración inicial de Lambda fijó `IDENTITY_PROVIDER=mock`. `7db1c09` limitó el autocompletado público al catálogo sintético y protegió la base de demostración contra el registro de DNI reales. `ce50561` añadió una Lambda independiente para consultar ApiPeruDev con invitación de un solo uso.
-- La sesión académica recupera el disparo automático tras el consentimiento. La invitación y la sesión cifrada tienen propósitos distintos. La sesión queda en memoria del formulario. Los marcadores en el bucket existente contienen únicamente identificadores aleatorios y su escritura condicional limita las solicitudes simultáneas.
+- La sesión académica habilita el autocompletado automático tras comprobar titularidad y consentimiento antes de abrir el formulario. El código permite un solo canje y la sesión cifrada se conserva en una cookie `HttpOnly` hasta que venza la ventana. Los marcadores en el bucket existente contienen únicamente identificadores aleatorios y su escritura condicional limita las solicitudes simultáneas.
 
 ## Validación local
 

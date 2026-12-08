@@ -1,10 +1,11 @@
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { z } from 'zod';
-import { IdentityPreview } from './modules/usuarios/application/identity-preview.js';
+import { AcademicIdentity, type AcademicWindow } from './modules/usuarios/application/academic-identity.js';
+import { lookupPreviewIdentity } from './modules/usuarios/application/identity-preview.js';
 import { ApiPeruIdentityProvider } from './modules/usuarios/infrastructure/apiperu-identity-provider.js';
-import { createPreviewInvitations } from './modules/usuarios/infrastructure/identity-preview-invitations.js';
-import { identityPreviewHandler } from './modules/usuarios/presentation/identity-preview-handler.js';
+import { academicCredentials } from './modules/usuarios/infrastructure/academic-credentials.js';
+import { academicIdentityHandler } from './modules/usuarios/presentation/academic-identity-handler.js';
 
 const region = process.env['AWS_REGION'] ?? 'us-east-2';
 const origin = process.env['IDENTITY_PREVIEW_ORIGIN'] ?? '';
@@ -30,29 +31,37 @@ async function configuration() {
   return saved.value;
 }
 
-const invitations = createPreviewInvitations(
-  async () => Buffer.from((await configuration()).invitationKey, 'hex'),
-  origin,
-  async (id) => {
-    try {
-      await storage.send(new PutObjectCommand({
-        Bucket: bucket,
-        ExpectedBucketOwner: owner,
-        Key: `sia-unsch-demo/identity-tickets/${id}`,
-        Body: Buffer.alloc(0),
-        IfNoneMatch: '*',
-        ServerSideEncryption: 'AES256',
-      }), { abortSignal: AbortSignal.timeout(2200) });
-      return true;
-    } catch (error) {
-      const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
-      if (status === 412 || status === 409) return false;
-      throw error;
-    }
-  },
-);
+const prefix = 'sia-unsch-demo/identity-tickets/';
+const windowKey = `${prefix}academic-window.json`;
+const storageLocation = { Bucket: bucket, ExpectedBucketOwner: owner };
+const windowSchema = z.strictObject({ id: z.uuid(), endsAt: z.number().int(), remaining: z.number().int().min(0).max(100) });
+const timeout = () => ({ abortSignal: AbortSignal.timeout(2200) });
 
-export const handler = identityPreviewHandler(new IdentityPreview(
-  invitations,
-  async () => new ApiPeruIdentityProvider((await configuration()).apiPeruToken, undefined, 4200),
-), origin);
+async function put(key: string, body: string | Buffer, version?: string): Promise<boolean> {
+  try {
+    await storage.send(new PutObjectCommand({
+      ...storageLocation, Key: key, Body: body, ServerSideEncryption: 'AES256',
+      ...(version ? { IfMatch: version } : { IfNoneMatch: '*' }),
+    }), timeout());
+    return true;
+  } catch (error) {
+    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    if (status === 412 || status === 409) return false;
+    throw error;
+  }
+}
+
+const store = {
+  async read() {
+    const result = await storage.send(new GetObjectCommand({ ...storageLocation, Key: windowKey }), timeout());
+    if (!result.ETag || !result.Body) throw new Error('Falta la configuración académica.');
+    const window = windowSchema.parse(JSON.parse(await result.Body.transformToString()));
+    return { window, version: result.ETag };
+  },
+  write: (window: AcademicWindow, version?: string) => put(windowKey, JSON.stringify(window), version),
+  claim: (id: string) => put(`${prefix}${id}`, Buffer.alloc(0)),
+};
+
+const credentials = academicCredentials(async () => Buffer.from((await configuration()).invitationKey, 'hex'), origin);
+const provider = async () => new ApiPeruIdentityProvider((await configuration()).apiPeruToken, undefined, 4200);
+export const handler = academicIdentityHandler(new AcademicIdentity(store, credentials, (dni) => lookupPreviewIdentity(provider, dni)), origin);

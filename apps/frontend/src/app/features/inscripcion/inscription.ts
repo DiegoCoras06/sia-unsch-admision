@@ -20,7 +20,7 @@ import type {
   OptionSummaryDto,
 } from '@sia/contracts';
 import { SYNTHETIC_DNI_PATTERN } from '@sia/contracts';
-import { finalize, startWith, tap, type Observable } from 'rxjs';
+import { finalize, startWith, type Observable } from 'rxjs';
 import { AccountSession } from '../../core/account-session';
 import { ApiService, apiErrorCode, apiErrorDetails, apiErrorMessage } from '../../core/api.service';
 import { CallStore } from '../../core/call.store';
@@ -243,11 +243,10 @@ export class InscriptionPage {
     'idle' | 'loading' | 'found' | 'manual' | 'unavailable' | 'registered'
   >('idle');
   protected readonly simulated = signal(false);
-  private readonly previewInvitation = signal(new URLSearchParams(window.location.hash.slice(1)).get('dni-demo'));
-  private readonly previewSession = signal<{ ticket: string; documentNumber: string } | null>(null);
   private readonly previewBusy = signal(false);
-  protected readonly identityPreview = signal(Boolean(this.previewInvitation()));
-  protected readonly previewConsent = signal(false);
+  protected readonly identityPreview = signal(new URLSearchParams(window.location.search).get('acceso') === 'academico');
+  protected readonly academicAccess = signal<'checking' | 'required' | 'active'>('checking');
+  protected readonly academicError = signal<string | null>(null);
   protected readonly identityFullName = signal<string | null>(null);
   protected readonly identityCheckDigit = signal<string | null>(null);
   protected readonly submitting = signal(false);
@@ -371,7 +370,7 @@ export class InscriptionPage {
   ) => (this.options()?.[group] as Record<string, string> | undefined)?.[key] ?? key;
 
   constructor() {
-    if (this.identityPreview()) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    if (this.identityPreview()) this.checkAcademicSession();
     this.api.inscriptionOptions().subscribe((o) => this.options.set(o));
     void inject(AccountSession)
       .consent()
@@ -456,9 +455,9 @@ export class InscriptionPage {
         this.lookupState.set('idle');
         return;
       }
-      if (this.identityPreview() && !SYNTHETIC_DNI_PATTERN.test(doc)) {
+      if (this.identityPreview()) {
         this.lookupState.set('idle');
-        if (this.previewConsent()) lookupTimer = setTimeout(() => this.lookupAuthorizedIdentity(), 250);
+        lookupTimer = setTimeout(() => this.lookupAuthorizedIdentity(), 250);
         return;
       }
       lookupTimer = setTimeout(() => this.lookup(doc), 250);
@@ -549,45 +548,34 @@ export class InscriptionPage {
 
   protected canPreviewIdentity(): boolean {
     const doc = this.form.controls.documentNumber.value.trim();
-    return (Boolean(this.previewInvitation()) || this.previewSession()?.documentNumber === doc) &&
-      this.previewConsent() && !this.previewBusy() && this.form.controls.documentType.value === 'DNI' &&
+    return this.academicAccess() === 'active' &&
+      !this.previewBusy() && this.form.controls.documentType.value === 'DNI' &&
       /^\d{8}$/.test(doc) && !SYNTHETIC_DNI_PATTERN.test(doc);
   }
 
-  protected setPreviewConsent(granted: boolean): void {
-    this.previewConsent.set(granted);
-    if (granted) {
-      this.lookupAuthorizedIdentity();
-    } else if (!this.simulated()) {
-      if (this.lookupState() === 'found') this.clearNames();
-      this.identityFullName.set(null);
-      this.identityCheckDigit.set(null);
-      this.lookupState.set('idle');
-    }
+  protected checkAcademicSession(code?: string): void {
+    this.academicAccess.set('checking');
+    this.academicError.set(null);
+    this.api.academicSession(code?.trim()).subscribe({
+      next: (active) => this.academicAccess.set(active ? 'active' : 'required'),
+      error: (error) => {
+        this.academicAccess.set('required');
+        this.academicError.set(apiErrorMessage(error));
+      },
+    });
   }
 
   protected lookupAuthorizedIdentity(): void {
     if (!this.canPreviewIdentity() || this.lookupState() === 'found') return;
-    const invitation = this.previewInvitation();
-    const session = this.previewSession();
     const dni = this.form.controls.documentNumber.value.trim();
-    const proof = invitation ? { invitation, startSession: true as const } : session && { session: session.ticket };
-    if (!proof) return;
     this.previewBusy.set(true);
-    this.previewInvitation.set(null);
-    this.previewSession.set(null);
     this.serverError.set(null);
-    this.readIdentity(dni, this.api.previewIdentity(dni, proof).pipe(
-      tap((result) => {
-        if (result.session) this.previewSession.set({ ticket: result.session, documentNumber: dni });
-      }),
-      finalize(() => this.previewBusy.set(false)),
-    ), true);
+    this.readIdentity(dni, this.api.academicIdentity(dni).pipe(finalize(() => this.previewBusy.set(false))));
   }
 
-  private readIdentity(dni: string, lookup: Observable<IdentityResultDto>, authorizedPreview = false): void {
+  private readIdentity(dni: string, lookup: Observable<IdentityResultDto>): void {
     const stillCurrent = () => this.form.controls.documentNumber.value.trim() === dni &&
-      this.form.controls.documentType.value === 'DNI' && (!authorizedPreview || this.previewConsent());
+      this.form.controls.documentType.value === 'DNI';
     this.lookupState.set('loading');
     lookup.subscribe({
       next: (r) => {

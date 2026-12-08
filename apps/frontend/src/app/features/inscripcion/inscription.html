@@ -72,6 +72,23 @@
           </p>
         }
 
+        @if (identityPreview() && academicAccess() !== 'active') {
+          <section class="card" aria-labelledby="academic-heading">
+            <h2 id="academic-heading">Acceso académico</h2>
+            @if (academicAccess() === 'checking') {
+              <p role="status">Comprobando el acceso…</p>
+            } @else {
+              <form (submit)="$event.preventDefault(); checkAcademicSession(academicCode.value); academicCode.value = ''">
+                <label for="academic-code">Código personal de acceso</label>
+                <input id="academic-code" #academicCode class="input" type="password" autocomplete="off" required />
+                <button class="btn btn--primary" type="submit">Abrir el formulario</button>
+              </form>
+              @if (academicError(); as error) {
+                <p role="alert" class="field-error">{{ error }}</p>
+              }
+            }
+          </section>
+        } @else {
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="card">
           <!-- Avance: pasos del formulario -->
           <nav class="steps" aria-label="Pasos de la inscripción">
@@ -178,9 +195,9 @@
                   <legend class="sub__title">Identidad</legend>
                   <p id="sub-id-hint" class="sub__hint">
                     @if (identityPreview()) {
-                      Marca el consentimiento y escribe tu propio DNI para autocompletar los nombres y apellidos.
+                      Escribe los ocho dígitos de tu DNI para autocompletar nombres y apellidos con ApiPeruDev.
                     } @else if (options()?.identitySimulated) {
-                      En esta demo, usa un DNI de prueba para autocompletar tus nombres y apellidos.
+                      Puedes usar un DNI de ejemplo para probar el autocompletado.
                     } @else {
                       Escribe tus nombres y apellidos tal como aparecen en tu documento.
                     }
@@ -235,7 +252,7 @@
                             <span class="ok"
                               >Datos encontrados
                               @if (simulated()) {
-                                (verificación simulada con DNI de prueba)
+                                (datos de ejemplo)
                               }
                               . Revisa que sean correctos.</span
                             >
@@ -262,11 +279,7 @@
                         }
                       </p>
                       @if (identityPreview()) {
-                        <p class="field-note">Sesión académica de hasta diez minutos. Los datos se muestran en este formulario.</p>
-                        <label class="check">
-                          <input type="checkbox" [checked]="previewConsent()" (change)="setPreviewConsent($any($event.target).checked)" />
-                          Autorizo consultar este DNI en ApiPeruDev para la demostración.
-                        </label>
+                        <p class="field-note">Sesión académica. Los datos de identidad se muestran para la prueba.</p>
                         @if (lookupState() === 'unavailable' && canPreviewIdentity()) {
                           <button class="btn btn--quiet" type="button" (click)="lookupAuthorizedIdentity()">
                             Reintentar consulta
@@ -1046,6 +1059,7 @@
             }
           </div>
         </form>
+        }
 
         <!-- Celular: el resumen lateral no se ve; paso y monto quedan a la vista -->
         <div class="mobilebar">
@@ -1122,9 +1136,9 @@
             }
           }
         </div>
-        @if (options()?.identitySimulated) {
+        @if (options()?.identitySimulated && !identityPreview()) {
           <details class="demo">
-            <summary>DNI de prueba (verificación simulada)</summary>
+            <summary>DNI de ejemplo</summary>
             <p>
               Elige un DNI de prueba para completar los nombres y apellidos automáticamente.
             </p>

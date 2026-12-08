@@ -114,6 +114,11 @@ export class ApiStack extends Stack {
       resources: [`arn:${this.partition}:s3:::${config.documentsBucket}/sia-unsch-demo/identity-tickets/*`],
       conditions: { StringEquals: { 's3:if-none-match': '*' } },
     }));
+    const academicWindow = `arn:${this.partition}:s3:::${config.documentsBucket}/sia-unsch-demo/identity-tickets/academic-window.json`;
+    role.addToPolicy(new PolicyStatement({ actions: ['s3:GetObject'], resources: [academicWindow] }));
+    role.addToPolicy(new PolicyStatement({
+      actions: ['s3:PutObject'], resources: [academicWindow], conditions: { Null: { 's3:if-match': 'false' } },
+    }));
     const preview = new Function(this, 'IdentityPreviewFunction', {
       functionName: base,
       runtime: Runtime.NODEJS_22_X,

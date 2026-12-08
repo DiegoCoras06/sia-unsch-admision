@@ -224,12 +224,15 @@ export class ApiService {
       })
       .pipe(map((r) => r.data));
 
-  previewIdentity = (documentNumber: string, proof: { invitation: string; startSession: true } | { session: string }) =>
-    this.http
-      .post<ApiResponse<IdentityResultDto & { session?: string }>>(`${API}/identity/preview`, {
-        documentNumber, consent: true, ...proof,
-      })
-      .pipe(map((r) => r.data));
+  academicSession = (code?: string) =>
+    this.http.post<ApiResponse<{ active: boolean }>>(`${API}/identity/preview`,
+      code ? { operation: 'academic-redeem', code } : { operation: 'academic-status' },
+    ).pipe(map((r) => r.data.active));
+
+  academicIdentity = (documentNumber: string) =>
+    this.http.post<ApiResponse<IdentityResultDto>>(`${API}/identity/preview`, {
+      operation: 'academic-lookup', documentNumber,
+    }).pipe(map((r) => r.data));
 
   /** «¿No encuentras tu código?»: lo reenvía al correo registrado (la respuesta no dice si existe). */
   remindCode = (documentNumber: string) =>

@@ -55,12 +55,20 @@ export class IdentityPreview {
   }
 
   private async readIdentity(documentNumber: string): Promise<IdentityResultDto> {
+    return lookupPreviewIdentity(this.provider, documentNumber);
+  }
+}
+
+export async function lookupPreviewIdentity(
+  provider: () => Promise<Pick<IdentityProvider, 'lookupDni'>>,
+  documentNumber: string,
+): Promise<IdentityResultDto> {
     const empty = {
       simulated: false, found: false, alreadyRegistered: false,
       firstNames: null, paternalSurname: null, maternalSurname: null, birthDate: null,
     };
     try {
-      const result = await (await this.provider()).lookupDni(documentNumber);
+      const result = await (await provider()).lookupDni(documentNumber);
       if (result.kind !== 'MATCHED') {
         return { ...empty, ...(result.kind === 'UNAVAILABLE' && { unavailable: true }) };
       }
@@ -76,5 +84,4 @@ export class IdentityPreview {
     } catch {
       return { ...empty, unavailable: true };
     }
-  }
 }

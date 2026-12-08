@@ -1,33 +1,40 @@
-[CmdletBinding()]
-param([switch]$CopiarEnlace)
+[CmdletBinding(DefaultParameterSetName = 'Emitir')]
+param(
+    [Parameter(Mandatory, ParameterSetName = 'Abrir')][ValidateRange(1, 100)][int]$Cupo,
+    [Parameter(ParameterSetName = 'Abrir')][ValidateRange(1, 180)][int]$Minutos = 60,
+    [Parameter(Mandatory, ParameterSetName = 'Cerrar')][switch]$Cerrar
+)
 
 $ErrorActionPreference = 'Stop'
-$consent = Read-Host 'Titular del DNI, escribe SI para autorizar la consulta de prueba y un posible reintento'
-if ($consent.Trim() -ine 'SI') { throw 'Se requiere la autorizacion del titular.' }
+$operator = Join-Path $PSScriptRoot 'apiperu-preview-operator.mjs'
+if ($PSCmdlet.ParameterSetName -eq 'Abrir') {
+    node $operator open-room $Cupo $Minutos
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo abrir la ventana. Comprueba si ya hay una activa.' }
+    return
+}
+if ($Cerrar) {
+    node $operator close-room
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo cerrar la ventana academica.' }
+    return
+}
 
-$secureDni = Read-Host 'Ingresa tu propio DNI (8 digitos)' -AsSecureString
+$confirmed = Read-Host 'Escribe SI si comprobaste la titularidad y el titular autorizo la consulta academica'
+if (([string]$confirmed).Trim() -ine 'SI') { throw 'La consulta requiere autorizacion del titular.' }
+$secureDni = Read-Host 'DNI autorizado (entrada enmascarada)' -AsSecureString
 $pointer = [IntPtr]::Zero
 try {
     $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureDni)
     $dni = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer).Trim()
-    if ($dni -cnotmatch '^[0-9]{8}$') { throw 'El DNI debe tener exactamente ocho digitos.' }
-
-    $operator = Join-Path $PSScriptRoot 'apiperu-preview-operator.mjs'
-    $link = $dni | node $operator issue-link
-    if ($LASTEXITCODE -ne 0 -or $link -cnotmatch '^https://d1rbkzu153dwg3\.cloudfront\.net/inscripcion#dni-demo=[A-Za-z0-9._%~-]+$') {
-        throw 'No se pudo emitir la invitacion. Revisa el perfil AWS y el permiso de invocacion.'
+    if ($dni -cnotmatch '^[0-9]{8}$') { throw 'El DNI debe tener ocho digitos.' }
+    $code = $dni | node $operator issue-code
+    if ($LASTEXITCODE -ne 0 -or $code -cnotmatch '^[A-Za-z0-9._-]{32,1000}$') {
+        throw 'No se pudo emitir el codigo. Verifica el acceso AWS y que la ventana academica tenga cupo.'
     }
-
-    if ($CopiarEnlace) {
-        Set-Clipboard -Value $link
-        Write-Output 'Entrega el enlace en privado al titular y limpia el portapapeles cuando termine.'
-    } else {
-        Start-Process -FilePath $link
-        Write-Output 'Vista previa abierta. Marca el consentimiento y escribe tu propio DNI.'
-    }
-    Write-Output 'La invitacion vence en cinco minutos. La sesion permite una consulta y un reintento.'
+    Set-Clipboard -Value $code
+    Write-Output 'Codigo copiado. Entregalo en privado al titular y limpia el portapapeles al terminar.'
+    Write-Output 'Enlace comun https://d1rbkzu153dwg3.cloudfront.net/inscripcion?acceso=academico&ngsw-bypass=1'
 } finally {
     if ($pointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
     $secureDni.Dispose()
-    Remove-Variable dni,link -ErrorAction SilentlyContinue
+    Remove-Variable dni,code -ErrorAction SilentlyContinue
 }
