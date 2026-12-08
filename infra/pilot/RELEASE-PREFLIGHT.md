@@ -1,5 +1,27 @@
 # Revisión de publicación del PILOTO
 
+## Publicación en AWS
+
+El 8 de diciembre de 2026 se desplegaron `SiaUnsch-pilot-Api`, `SiaUnsch-pilot-Worker` y `SiaUnsch-pilot-Web` en Ohio. GitHub Actions aprobó `8dc53ce` antes de la ejecución y aprobó `c8d423b` antes del cambio compartido de IdentityPreview. [CI de prepublicación](https://github.com/DiegoCoras06/sia-unsch-admision/actions/runs/48076180690) · [CI del límite de IdentityPreview](https://github.com/DiegoCoras06/sia-unsch-admision/actions/runs/48082548869)
+
+- CloudFront publica Angular desde un bucket S3 privado con OAC. La API HTTP y el Worker usan las subredes, el grupo y la instancia PostgreSQL existentes. Los endpoints cambiaron únicamente para agregar las declaraciones del piloto. El CORS admite su origen exacto además de las reglas vigentes. El preflight con el método `POST` de carga de documentos respondió HTTP 200. [Portal](https://d2253et4imncjo.cloudfront.net/) · [Inscripción](https://d2253et4imncjo.cloudfront.net/inscripcion) · [API](https://899hwo511m.execute-api.us-east-2.amazonaws.com/api/v1/health/ready)
+- Edge abrió Angular en un contexto nuevo, con el acceso de titular visible y sin la indicación de DNI de ejemplo. Swagger UI renderizó trece grupos, incluidos los doce módulos y Sistema. Se expandió una operación y se ejecutó `/health/live` con HTTP 200. OpenAPI 3.1.0, el script y la hoja de estilos respondieron correctamente. [Swagger UI](https://d2253et4imncjo.cloudfront.net/api/docs/) · [OpenAPI](https://d2253et4imncjo.cloudfront.net/api/openapi.json)
+- La primera corrección para reducir las solicitudes concurrentes de Swagger produjo HTTP 500 por un identificador duplicado en el JavaScript compilado. Se restauró el paquete anterior de la API y se añadió `node --check` a la compilación de los seis paquetes Lambda. El paquete verificado en `c46934f` se publicó únicamente en Api del piloto y pasó la comprobación real en Edge. [CI del paquete final](https://github.com/DiegoCoras06/sia-unsch-admision/actions/runs/48086512152)
+- `IdentityPreview` usa el límite dedicado y reconoce el nuevo origen. La consulta de estado devolvió HTTP 200, `method: academic` y acceso inactivo. El conjunto de cambios actualizó sus variables, artefacto y permisos. Se compararon los identificadores físicos antes y después, la fecha de modificación de la Lambda principal y las plantillas de Web y Worker de DEMO. Las comprobaciones no detectaron reemplazos ni cambios en esas plantillas y la Lambda principal quedó fuera de la actualización.
+- El Worker consume `sia-unsch-piloto-events`, con `sia-unsch-piloto-events-dlq` configurada. El evento sintético de despliegue se registró en la outbox del piloto, pasó a SQS y quedó procesado al primer intento, sin errores ni paso a DLQ. Esta prueba no simula un fallo ni registra una inscripción.
+- El rol de despliegue puede desprenderse de `SIAUNSCHPilotSharedNetworkOperator`. La política permite editar endpoints y CORS durante la publicación. El acceso de Api y Worker lo determinan sus roles y las políticas ya persistidas en los endpoints. Volver a adjuntar el permiso si se aprueba otro cambio de red.
+
+### Pruebas de humo contra los módulos
+
+| Módulos | Resultado en AWS |
+| --- | --- |
+| Convocatorias, Configuración, Inscripciones y Asistente | HTTP 200 en convocatoria vigente, contenido inicial, opciones de inscripción y sugerencias. Inscripciones declara `pilotIdentityRequired=true` e `identitySimulated=false`. |
+| Seguridad y Reportes | HTTP 401 al acceder sin sesión a rutas administrativas. |
+| Pagos, Expedientes, Exámenes, Resultados y Notificaciones | HTTP 400 ante consultas incompletas, sin introducir identificadores ni datos personales. |
+| Usuarios | El aviso vigente devuelve HTTP 500 mientras no exista una versión publicada del aviso en la base del piloto. La activación por correo sigue pendiente de configurar destinatarios verificados. |
+
+OpenAPI documenta los doce módulos. Las comprobaciones anteriores cubren disponibilidad, validación de entrada y control de acceso inicial. La inscripción real, el cargo de Culqi sandbox, la ficha, la activación de cuenta y las operaciones de gestión requieren un recorrido con el titular y el calendario aprobado. [Borrador de aviso y fechas](AVISO-PRIVACIDAD-Y-CALENDARIO.md)
+
 ## PostgreSQL
 
 En `admision-unsch-db`, el 8 de diciembre de 2026 se aplicaron 21 migraciones únicamente en `sia_unsch_piloto`. La conexión administrativa usó TLS con validación de la CA. La verificación encontró los doce esquemas y cero migraciones sin resolver. Las huellas de permisos y configuración específica de `postgres` y `sia_unsch_demo` coincidieron con las capturadas antes de crear el piloto.
@@ -12,9 +34,9 @@ La semilla explícita `--pilot` valida el destino, exige TLS verificado para RDS
 
 La verificación de la semilla en RDS encontró una convocatoria, 40 opciones académicas, 10 roles, cero usuarios y cero inscripciones.
 
-## Permisos IAM pendientes
+## Políticas IAM usadas en el despliegue
 
-Crear las siguientes políticas administradas desde **IAM → Políticas → Crear política → JSON**, con sus nombres exactos. Luego abrir el rol indicado y asociar los permisos correspondientes. Los límites se seleccionan como *permissions boundary* en las plantillas CDK.
+Para reproducir la configuración en esta cuenta, crear las siguientes políticas administradas desde **IAM → Políticas → Crear política → JSON** y asignarlas al rol indicado. Las plantillas CDK seleccionan los límites de permisos.
 
 | Política administrada | Asociación |
 | --- | --- |
@@ -24,11 +46,11 @@ Crear las siguientes políticas administradas desde **IAM → Políticas → Cre
 | [SIAUNSCHPilotCloudFormationWeb](SIAUNSCHPilotCloudFormationWeb.json) | Adjuntar al mismo rol de ejecución. |
 | [SIAUNSCHPilotRuntimeResolver](SIAUNSCHPilotRuntimeResolver.json) | Adjuntar al mismo rol de ejecución. Permite resolver exclusivamente el secreto del piloto. |
 
-El rol de ejecución conserva sus siete políticas administradas. Con las tres asociaciones adicionales quedaría con diez. `SIAUNSCHRuntimeBoundary` ocupa 6.023 de los 6.144 caracteres permitidos. El límite exclusivo de IdentityPreview conserva ese límite compartido para los demás roles. El rol de despliegue de CDK ya tiene las acciones de cambios de CloudFormation. [SIAUNSCHPilotCloudFormationRead](SIAUNSCHPilotCloudFormationRead.json) es opcional en `SIAUNSCHDeploymentRole` para consultar directamente las tres pilas con AWS CLI. [Cuotas de IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html)
+El rol de ejecución usa tres políticas adicionales sobre las siete previas. `SIAUNSCHRuntimeBoundary` ocupa 6.023 de los 6.144 caracteres permitidos. IdentityPreview usa un límite propio. El rol de despliegue de CDK ya tiene las acciones de cambios de CloudFormation. [SIAUNSCHPilotCloudFormationRead](SIAUNSCHPilotCloudFormationRead.json) es opcional en `SIAUNSCHDeploymentRole` para consultar directamente las tres pilas con AWS CLI. [Cuotas de IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_iam-quotas.html)
 
 ## Endpoints y despliegue
 
-Los endpoints existentes se inspeccionaron y sus políticas todavía cubren los permisos de la DEMO. Tras aprobar la modificación de red, agregar las declaraciones correspondientes de [endpoint-policy-additions.json](endpoint-policy-additions.json) a cada política activa y conservar sus declaraciones actuales.
+Las políticas de los endpoints existen desde la DEMO. Para reproducir la modificación de red aprobada, agregar las declaraciones correspondientes de [endpoint-policy-additions.json](endpoint-policy-additions.json) a cada política activa y conservar sus declaraciones actuales.
 
 | Endpoint compartido | Permiso adicional |
 | --- | --- |
@@ -38,7 +60,7 @@ Los endpoints existentes se inspeccionaron y sus políticas todavía cubren los 
 
 Un administrador puede realizar esa actualización en **VPC → Endpoints → Política**. Si se delega al perfil de despliegue, [SIAUNSCHPilotSharedNetworkOperator](SIAUNSCHPilotSharedNetworkOperator.json) se adjunta temporalmente a `SIAUNSCHDeploymentRole` y permite editar únicamente esos tres endpoints y el CORS del bucket compartido. Añadir solo el origen HTTPS que asigne CloudFront al piloto. Conservar los orígenes actuales del entorno local y de DEMO.
 
-La comprobación de TypeScript, las 23 pruebas de CDK y la síntesis finalizaron correctamente. El `cdk diff --method template` con `sia-unsch-deploy` mostró solo incorporaciones en las tres pilas nuevas. La consulta de CloudFormation confirmó que todavía no existen. Los archivos IAM se revisaron contra los permisos disponibles y el tamaño de las políticas administradas. Su aplicación en AWS sigue pendiente.
+Antes de publicar se completaron la comprobación de TypeScript, las 23 pruebas de CDK y la síntesis. El `cdk diff --method template` mostró únicamente incorporaciones en las tres pilas nuevas. Los documentos IAM vigentes coincidieron con sus JSON y el `DryRun` comprobó el permiso de modificación en los tres endpoints.
 
 1. Revisar el diff para Api, Web y Worker. El plan agrega la API HTTP, las funciones del piloto, dos colas propias y una distribución CloudFront con su bucket Angular privado. El diff usa un origen de API provisional. RDS, NAT y endpoints quedan fuera de esas tres plantillas.
 2. Obtener el origen HTTPS de `SiaUnsch-pilot-Web`. Comparar la plantilla activa de la API DEMO con la actualización acotada de IdentityPreview. Añadir el origen exacto y `identityPilotAcademic=true`, reutilizar el secreto de ApiPeru.dev y comprobar que la Lambda principal de DEMO quede fuera del conjunto de cambios.
