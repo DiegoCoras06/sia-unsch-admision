@@ -1,12 +1,12 @@
 # Aviso de privacidad y calendario del PILOTO
 
-**Pendiente de publicar.** El calendario y la retención ya cuentan con autorización. Antes de abrir la convocatoria para inscripciones reales, completa los datos de contacto del responsable y publica el aviso vigente en el formulario.
+**Publicado en el PILOTO.** La versión `piloto-2026-12-08` incluye los datos de contacto confirmados por el responsable y está disponible en el formulario. Las inscripciones reales permanecen cerradas hasta contar con autorización institucional. [Portal PILOTO](https://d2253et4imncjo.cloudfront.net/inscripcion)
 
-## Aviso para participantes
+## Modelo del aviso
 
 SIA-UNSCH es un proyecto académico del curso de Arquitectura de Software, sin validez institucional. La finalidad del piloto es demostrar el formulario de inscripción, la consulta de identidad del propio participante, el pago de prueba, la ficha y la activación de cuenta. La participación es voluntaria y la ficha tiene valor exclusivamente académico.
 
-El responsable del tratamiento es **[nombre del responsable y dirección de contacto]**. Puedes escribir a **[correo para ejercer derechos]** para pedir acceso, corregir datos, solicitar su supresión, oponerte al tratamiento o retirar tu consentimiento. Identifícate mediante el canal que te indique el responsable y evita adjuntar documentos con datos personales por correo sin coordinación previa.
+El aviso vigente contiene el nombre, el canal de contacto y el correo confirmados por el responsable. El participante puede usarlos para solicitar acceso, rectificación, supresión, oposición o retiro del consentimiento. El canal de contacto se muestra en el portal.
 
 Cuando autorices el autocompletado y se verifique tu titularidad, el piloto enviará tu DNI a ApiPeru.dev para obtener nombres y apellidos. En la inscripción se guardarán los datos solicitados por el formulario y los registros asociados de la prueba en una base exclusiva del piloto. Usa archivos de prueba para las cargas. AWS procesa y aloja estos datos en Ohio, Estados Unidos. Culqi procesa únicamente operaciones de prueba con tarjetas de su sandbox. Para activar una cuenta por correo se usará la modalidad aprobada para los destinatarios del piloto, si está disponible.
 
@@ -14,19 +14,19 @@ El acceso a los registros se limita a los participantes titulares y al personal 
 
 El plazo máximo de retención del piloto es de siete días después del cierre, para verificación y atención de solicitudes. La supresión en la base y el prefijo del piloto se realizará dentro de ese plazo. Las copias automáticas de RDS vencen según su política de retención. La decisión de apertura y la fecha de supresión deben quedar registradas antes de recibir participantes.
 
-## Calendario aprobado
+## Calendario de referencia
 
 Hora de Lima (UTC−5). El calendario de DEMO es independiente.
 
 | Hito | Fecha y hora de Lima |
 | --- | --- |
-| Apertura de inscripción ordinaria y pago de prueba | 8 de diciembre de 2026, tras publicar el aviso completo |
+| Apertura de inscripción ordinaria y pago de prueba | Pendiente de autorización institucional |
 | Cierre de la convocatoria y del acceso académico | 15 de diciembre de 2026, 18:00 |
 | Límite de retención y supresión | 22 de diciembre de 2026, 18:00 |
 
-Antes de abrir, completar el responsable y el canal de derechos, publicar el aviso versionado en PostgreSQL y confirmar el cupo asignado a ApiPeru.dev. Registrar las ventanas de otras modalidades de acuerdo con su secuencia de negocio, si se incluyen en la prueba. Guardar los valores anteriores y comprobar que el cambio se aplica exclusivamente a `sia_unsch_piloto`.
+Antes de abrir, confirmar la autorización institucional, la vigencia del calendario y el cupo asignado a ApiPeru.dev. Registrar las ventanas de otras modalidades de acuerdo con su secuencia de negocio, si se incluyen en la prueba. Guardar los valores anteriores y comprobar que el cambio se aplica exclusivamente a `sia_unsch_piloto`.
 
-El [script de publicación](postgresql/05-publish-academic-call.sql) revisa el aviso y las etapas `ORD_REGULAR` y `ORD_FICHA`. Usa TLS y la base del piloto. En modo de vista previa, informa las fechas y revierte. En modo confirmado, guarda el aviso y abre las dos etapas en una transacción, con las fechas previas en la bitácora. El examen y otras modalidades tienen su propio calendario.
+El [script de publicación del aviso](postgresql/08-publish-privacy-notice-only.sql) usa TLS y exige que las modalidades y la reinscripción estén cerradas. En vista previa informa la versión y su huella y revierte. Con `publish_notice=true` guarda exclusivamente el aviso y su registro de auditoría. El aviso ya está publicado. La futura apertura del calendario requiere una operación autorizada sobre las etapas correspondientes.
 
 ## Limpieza de las pruebas
 
