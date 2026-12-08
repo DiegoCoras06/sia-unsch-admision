@@ -4,7 +4,7 @@
 
 ## Aviso para participantes
 
-SIA-UNSCH es un proyecto académico del curso de Arquitectura de Software. La finalidad del piloto es demostrar el formulario de inscripción, la consulta de identidad del propio participante, el pago de prueba, la ficha y la activación de cuenta. La participación es voluntaria y la ficha tiene valor exclusivamente académico.
+SIA-UNSCH es un proyecto académico del curso de Arquitectura de Software, sin validez institucional. La finalidad del piloto es demostrar el formulario de inscripción, la consulta de identidad del propio participante, el pago de prueba, la ficha y la activación de cuenta. La participación es voluntaria y la ficha tiene valor exclusivamente académico.
 
 El responsable del tratamiento es **[nombre del responsable y dirección de contacto]**. Puedes escribir a **[correo para ejercer derechos]** para pedir acceso, corregir datos, solicitar su supresión, oponerte al tratamiento o retirar tu consentimiento. Identifícate mediante el canal que te indique el responsable y evita adjuntar documentos con datos personales por correo sin coordinación previa.
 
@@ -25,6 +25,8 @@ Hora de Lima (UTC−5). El calendario de DEMO es independiente.
 | Límite de retención y supresión | 22 de diciembre de 2026, 18:00 |
 
 Antes de abrir, completar el responsable y el canal de derechos, publicar el aviso versionado en PostgreSQL y confirmar el cupo asignado a ApiPeru.dev. Registrar las ventanas de otras modalidades de acuerdo con su secuencia de negocio, si se incluyen en la prueba. Guardar los valores anteriores y comprobar que el cambio se aplica exclusivamente a `sia_unsch_piloto`.
+
+El [script de publicación](postgresql/05-publish-academic-call.sql) revisa el aviso y las etapas `ORD_REGULAR` y `ORD_FICHA`. Usa TLS y la base del piloto. En modo de vista previa, informa las fechas y revierte. En modo confirmado, guarda el aviso y abre las dos etapas en una transacción, con las fechas previas en la bitácora. El examen y otras modalidades tienen su propio calendario.
 
 ## Limpieza de las pruebas
 
