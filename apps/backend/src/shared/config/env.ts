@@ -59,6 +59,7 @@ const schema = z
     SES_SANDBOX_ENDPOINT: z.string().regex(/^https:\/\/vpce-[a-z0-9-]+\.lambda\.us-east-2\.vpce\.amazonaws\.com$/).optional(),
     SES_SANDBOX_SAMPLE: z.string().regex(/^activacion-999000(?:0[1-9]|[1-4]\d|50)@example\.invalid$/).optional(),
     SES_SANDBOX_UNTIL: z.iso.datetime({ offset: true }).optional(),
+    PILOT_SES_RECIPIENT: z.email().optional(),
     DEMO_MAILBOX_KEY: z.string().regex(/^[0-9a-f]{64}$/i).optional(),
     DEMO_MAILBOX_UNTIL: z.iso.datetime({ offset: true }).optional(),
     EMAIL_FROM: z.string().default('Admisión UNSCH (proyecto académico) <no-reply@sia-unsch.local>'),
@@ -90,6 +91,9 @@ const schema = z
   .refine((e) => !(e.SES_SANDBOX_ENDPOINT || e.SES_SANDBOX_SAMPLE || e.SES_SANDBOX_UNTIL) || (
     e.APP_ENV === 'demo' && e.EMAIL_PROVIDER === 'console' && Boolean(e.SES_SANDBOX_ENDPOINT && e.SES_SANDBOX_SAMPLE && e.SES_SANDBOX_UNTIL)
   ), { message: 'SES sandbox requiere la demo y una identidad de prueba autorizada.', path: ['SES_SANDBOX_ENDPOINT'] })
+  .refine((e) => !e.PILOT_SES_RECIPIENT || (e.APP_ENV === 'pilot' && e.EMAIL_PROVIDER === 'console' && e.PILOT_IDENTITY_ENDPOINT), {
+    message: 'El destinatario de activación SES requiere el endpoint privado y el entorno piloto.', path: ['PILOT_SES_RECIPIENT'],
+  })
   .refine(
     (e) =>
       (!e.DEMO_MAILBOX_KEY && !e.DEMO_MAILBOX_UNTIL) ||

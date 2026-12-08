@@ -20,6 +20,7 @@ export interface WorkerStackProps extends StackProps, LambdaRuntimeConfig {
   readonly enableDemoMaintenance?: boolean;
   readonly createIsolatedDemoQueues?: boolean;
   readonly sesSandboxEndpointId?: string;
+  readonly pilotSesActivation?: boolean;
 }
 
 /** Worker SQS. Puede crear colas exclusivas de la demo sin modificar las colas importadas. */
@@ -41,6 +42,8 @@ export class WorkerStack extends Stack {
       throw new Error('La demo requiere colas exclusivas antes de activar el procesamiento.');
     if (props.enableDemoMaintenance && (!isolated || !props.enableProcessing))
       throw new Error('Las tareas de mantenimiento requieren el procesador activo en la demo aislada.');
+    if (props.pilotSesActivation && (!pilot || !props.enableProcessing))
+      throw new Error('La activación SES requiere el Worker activo del piloto.');
 
     const queueName = pilot ? pilotQueues.main : isolated ? 'sia-unsch-demo-events' : props.queueName;
     const dlqName = pilot ? pilotQueues.deadLetter : isolated ? 'sia-unsch-demo-events-dlq' : props.deadLetterQueueName;
@@ -92,6 +95,18 @@ export class WorkerStack extends Stack {
     });
     connectLambda(this, this.worker, props, environment.S3_BUCKET);
     queue.grantSendMessages(this.worker);
+    if (props.pilotSesActivation) {
+      const recipient = new CfnParameter(this, 'PilotSesRecipient', {
+        type: 'String', noEcho: true, allowedPattern: '[^@\\s]+@[^@\\s]+',
+      });
+      const endpoint = new CfnParameter(this, 'PilotSesEndpointId', { type: 'String', allowedPattern: 'vpce-[a-f0-9]+' });
+      this.worker.addEnvironment('PILOT_SES_RECIPIENT', recipient.valueAsString);
+      this.worker.addToRolePolicy(new PolicyStatement({
+        actions: ['lambda:InvokeFunction'],
+        resources: [this.formatArn({ service: 'lambda', resource: 'function', resourceName: 'SiaUnsch-demo-Api-SesSandbox', arnFormat: ArnFormat.COLON_RESOURCE_NAME })],
+        conditions: { StringEquals: { 'aws:SourceVpce': endpoint.valueAsString } },
+      }));
+    }
     if (props.sesSandboxEndpointId) {
       if (!isolated || !props.enableProcessing || !/^vpce-[a-f0-9]+$/.test(props.sesSandboxEndpointId)) {
         throw Error('SES sandbox requiere el Worker activo en la demo y el endpoint Lambda existente.');

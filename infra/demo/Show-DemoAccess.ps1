@@ -1,6 +1,7 @@
 param(
     [ValidateSet('POSTULANTE', 'POSTULANTE_ACTIVADO', 'ADMIN', 'ADMISION', 'TESORERIA', 'EVALUADOR', 'COORDINADOR_EXAMEN', 'RESPONSABLE_AULA', 'OPERADOR_RESULTADOS', 'SOPORTE', 'AUDITOR')]
-    [string]$Rol = 'POSTULANTE'
+    [string]$Rol = 'POSTULANTE',
+    [switch]$Piloto
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,6 +41,10 @@ $name = switch ($Rol) {
     'POSTULANTE' { '.env.aws-demo-access.dpapi' }
     'POSTULANTE_ACTIVADO' { '.env.aws-demo-window-access.dpapi' }
     default { '.env.aws-demo-staff.dpapi' }
+}
+if ($Piloto) {
+    if ($Rol -in @('POSTULANTE', 'POSTULANTE_ACTIVADO')) { throw 'Este acceso protegido del piloto corresponde al personal.' }
+    $name = '.env.aws-pilot-staff.dpapi'
 }
 $credentialPath = Join-Path $PSScriptRoot "../../apps/backend/$name"
 if (-not (Test-Path -LiteralPath $credentialPath -PathType Leaf)) {

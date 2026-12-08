@@ -14,6 +14,14 @@
           "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-ApiRuntime"
         }
       }
+    },
+    {
+      "Sid": "PilotWorkerInvokesOnlySharedSes",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "lambda:InvokeFunction",
+      "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-SesSandbox",
+      "Condition": { "ArnEquals": { "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-WorkerRuntime" } }
     }
   ],
   "vpce-0a93dc3113997912a": [

@@ -65,6 +65,7 @@ if (identityPreview && !existsSync(path.join(identityAssetPath, 'lambda-identity
 const culqiAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dist/culqi');
 const culqiSandbox = String(app.node.tryGetContext('enableCulqiSandbox')) === 'true';
 const sesSandbox = String(app.node.tryGetContext('enableSesSandbox')) === 'true';
+const pilotSesActivation = String(app.node.tryGetContext('enablePilotSesActivation')) === 'true';
 const sesAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dist/ses-sandbox');
 const openRouterDemo = String(app.node.tryGetContext('enableOpenRouterDemo')) === 'true';
 const openRouterAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dist/openrouter-demo');
@@ -100,7 +101,7 @@ new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
     subnetId: String(app.node.tryGetContext('culqiEndpointSubnetId') ?? ''),
     apiSecurityGroupId: String(app.node.tryGetContext('culqiApiSecurityGroupId') ?? ''),
   } }),
-  ...(sesSandbox && { sesSandbox: { assetPath: sesAssetPath, workerRoleArn: String(app.node.tryGetContext('sesWorkerRoleArn') ?? '') } }),
+  ...(sesSandbox && { sesSandbox: { assetPath: sesAssetPath, workerRoleArn: String(app.node.tryGetContext('sesWorkerRoleArn') ?? ''), pilotActivation: pilotSesActivation } }),
   ...(openRouterDemo && { openRouterDemo: {
     assetPath: openRouterAssetPath, secretArn: String(app.node.tryGetContext('openRouterDemoSecretArn') ?? ''),
   } }),
@@ -127,5 +128,6 @@ new WorkerStack(app, `SiaUnsch-${environmentName}-Worker`, {
   createIsolatedDemoQueues,
   enableProcessing: enableWorkerProcessing,
   enableDemoMaintenance: String(app.node.tryGetContext('enableDemoMaintenance')) === 'true',
+  pilotSesActivation: pilot && pilotSesActivation,
   ...(sesSandbox && { sesSandboxEndpointId: String(app.node.tryGetContext('sesSandboxEndpointId') ?? '') }),
 });

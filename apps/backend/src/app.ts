@@ -16,6 +16,7 @@ import { ConsoleEmailSender, FileEmailSender, type EmailSender } from './shared/
 import { DemoMailbox } from './shared/email/demo-mailbox.js';
 import { SesEmailSender } from './shared/email/ses-email-sender.js';
 import { SesSandboxSender } from './shared/email/ses-sandbox-sender.js';
+import { PilotSesSender } from './shared/email/pilot-ses-sender.js';
 import { Outbox } from './shared/events/outbox.js';
 import { SqsEventQueue, type EventQueue } from './shared/events/event-queue.js';
 import { errorHandler, handle, notFoundHandler, requestContext } from './shared/http/middleware.js';
@@ -123,9 +124,13 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
         ? new ConsoleEmailSender(logger)
         : new FileEmailSender(path.join(backendDir, '.dev-mail'), logger));
   const limiter = new RateLimiter(db, clock);
-  const sandboxTransport = !overrides.email && env.SES_SANDBOX_ENDPOINT && env.SES_SANDBOX_SAMPLE && env.SES_SANDBOX_UNTIL
-    ? new SesSandboxSender(rawTransport, clock, limiter, env.SES_SANDBOX_SAMPLE, new Date(env.SES_SANDBOX_UNTIL), env.SES_SANDBOX_ENDPOINT)
-    : rawTransport;
+  let sandboxTransport = rawTransport;
+  if (!overrides.email && env.SES_SANDBOX_ENDPOINT && env.SES_SANDBOX_SAMPLE && env.SES_SANDBOX_UNTIL) {
+    sandboxTransport = new SesSandboxSender(rawTransport, clock, limiter, env.SES_SANDBOX_SAMPLE, new Date(env.SES_SANDBOX_UNTIL), env.SES_SANDBOX_ENDPOINT);
+  }
+  if (!overrides.email && pilot && endpoint && env.PILOT_SES_RECIPIENT) {
+    sandboxTransport = new PilotSesSender(rawTransport, clock, limiter, env.PILOT_SES_RECIPIENT, env.HMAC_SECRET, endpoint);
+  }
   const sender =
     !overrides.email && env.DEMO_MAILBOX_KEY && env.DEMO_MAILBOX_UNTIL
       ? new DemoMailbox(sandboxTransport, storage, clock, Buffer.from(env.DEMO_MAILBOX_KEY, 'hex'), new Date(env.DEMO_MAILBOX_UNTIL))

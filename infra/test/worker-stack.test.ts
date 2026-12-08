@@ -30,6 +30,24 @@ const synth = (enableProcessing = false, createIsolatedDemoQueues = false, enabl
   );
 
 describe('WorkerStack SQS', () => {
+  it('configura el envío de activación desde el Worker del piloto sin crear otro endpoint', () => {
+    const template = Template.fromStack(new WorkerStack(new App(), 'PilotWorkerSes', {
+      env: { account: '123456789012', region: 'us-east-2' },
+      environmentName: 'pilot', workerAssetPath: artifact, queueName: 'events', deadLetterQueueName: 'events-dlq',
+      documentsKeyPrefix: 'sia-unsch-piloto', enableProcessing: true, pilotSesActivation: true,
+    }));
+    template.resourceCountIs('AWS::Lambda::Function', 1);
+    template.resourceCountIs('AWS::EC2::VPCEndpoint', 0);
+    template.hasParameter('PilotSesRecipient', { NoEcho: true });
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: { Variables: { PILOT_SES_RECIPIENT: { Ref: 'PilotSesRecipient' } } },
+    });
+    const policy = JSON.stringify(template.findResources('AWS::IAM::Policy'));
+    assert.match(policy, /SiaUnsch-demo-Api-SesSandbox/);
+    assert.match(policy, /aws:SourceVpce/);
+    assert.doesNotMatch(policy, /ses:SendEmail/);
+  });
+
   it('crea solo las colas exclusivas del piloto y reutiliza el endpoint existente', () => {
     const template = Template.fromStack(new WorkerStack(new App(), 'PilotWorker', {
       env: { account: '123456789012', region: 'us-east-2' },

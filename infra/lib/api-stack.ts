@@ -26,7 +26,7 @@ export interface ApiStackProps extends StackProps, LambdaRuntimeConfig {
     pilotAcademic?: boolean;
   };
   readonly culqiSandbox?: CulqiSandboxProps;
-  readonly sesSandbox?: { assetPath: string; workerRoleArn: string };
+  readonly sesSandbox?: { assetPath: string; workerRoleArn: string; pilotActivation?: boolean };
   readonly openRouterDemo?: { assetPath: string; secretArn: string };
 }
 
@@ -76,7 +76,7 @@ export class ApiStack extends Stack {
     if (props.culqiSandbox) {
       if (props.environmentName !== 'demo' || !props.configureEnvironmentInLambda) throw Error('Culqi sandbox requiere la demo configurada en Lambda.');
       const ses = props.sesSandbox && {
-        functionArn: addSesSandbox(this, props.sesSandbox.assetPath).functionArn,
+        functionArn: addSesSandbox(this, props.sesSandbox.assetPath, props.sesSandbox.pilotActivation).functionArn,
         workerRoleArn: props.sesSandbox.workerRoleArn,
       };
       const openRouter = props.openRouterDemo && addOpenRouterDemo(this, props.openRouterDemo);
