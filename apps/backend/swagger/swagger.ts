@@ -7,7 +7,6 @@
  * El contrato (`openapi.json`, en esta misma carpeta) se regenera con `npm run openapi -w @sia/backend`.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Express, RequestHandler } from 'express';
@@ -32,8 +31,7 @@ export function montarSwagger(app: Express, options: { pilot?: boolean } = {}): 
     let bundle: string | undefined;
     app.get('/api/docs/swagger-ui-pilot.js', (_req, res) => {
       if (!bundle) {
-        const require = createRequire(import.meta.url);
-        const directory = path.dirname(require.resolve('swagger-ui-dist/package.json'));
+        const directory = path.dirname(fileURLToPath(import.meta.resolve('swagger-ui-dist/package.json')));
         const bootstrap = `window.ui = SwaggerUIBundle({
           ...${JSON.stringify(swaggerOptions)}, spec: ${JSON.stringify(openapi)}, dom_id: '#swagger-ui',
           presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],

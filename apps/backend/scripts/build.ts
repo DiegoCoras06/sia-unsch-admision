@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { cp, readFile, realpath, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -24,11 +25,13 @@ const runtimePackages = ['argon2', 'swagger-ui-dist', 'pdfkit'];
 
 for (const target of ['api', 'worker']) {
   const targetDir = path.join(outdir, target);
+  const outfile = path.join(targetDir, `lambda-${target}.mjs`);
   await build({
     ...common,
     entryPoints: [path.join(root, 'src', `lambda-${target}.ts`)],
-    outfile: path.join(targetDir, `lambda-${target}.mjs`),
+    outfile,
   });
+  execFileSync(process.execPath, ['--check', outfile], { stdio: 'inherit' });
 
   for (const folder of ['assets', 'certs']) {
     await cp(path.join(root, folder), path.join(targetDir, folder), { recursive: true });
@@ -38,11 +41,13 @@ for (const target of ['api', 'worker']) {
 }
 
 for (const target of ['identity', 'culqi', 'ses-sandbox', 'openrouter-demo']) {
+  const outfile = path.join(outdir, target, `lambda-${target}.mjs`);
   await build({
     ...common,
     entryPoints: [path.join(root, 'src', `lambda-${target}.ts`)],
-    outfile: path.join(outdir, target, `lambda-${target}.mjs`),
+    outfile,
   });
+  execFileSync(process.execPath, ['--check', outfile], { stdio: 'inherit' });
 }
 
 async function copyRuntimeDependencies(packages: string[], targetDir: string): Promise<void> {
