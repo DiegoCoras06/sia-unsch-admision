@@ -12,11 +12,19 @@ El contexto `enablePilotSesActivation=true` prepara el cambio del Worker del PIL
 
 Al publicar el aviso de privacidad y abrir la convocatoria, el titular acreditado puede crear **Mi cuenta** con el destinatario verificado, abrir el correo y escribir el código en el portal. Validar que la cuenta pase a activa y registrar solo el resultado. La aceptación del mensaje por SES se comprueba por separado de su recepción en la bandeja. [Amazon SES en sandbox](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html)
 
+## Resultado en AWS
+
+El 8 de diciembre de 2026 se verificó `SIAUNSCHRuntimeBoundary` v11, `SIAUNSCHPilotRuntimeBoundary` v2 y el permiso de operación temporal. Se añadió únicamente `PilotWorkerInvokesOnlySharedSes` al endpoint y se conservaron sus reglas anteriores. La Lambda compartida de SES y el Worker del PILOTO terminaron en `UPDATE_COMPLETE`. Se verificaron la plantilla y el identificador de la API principal de DEMO, además de las plantillas intactas de Web y Worker de DEMO y de Api y Web del PILOTO.
+
+Una prueba controlada recorrió PostgreSQL, Transactional Outbox, SQS, Worker y SES. Se procesó en un intento. CloudWatch registró una aceptación de SES, y PostgreSQL registró un correo enviado y la redacción del código. El evento queda identificado por la correlación `pilot-ses-delivery-4373e6d`. Esta prueba no creó una cuenta, no consultó un DNI ni generó una orden de pago. La confirmación de recepción en la bandeja corresponde al titular. El aviso pendiente de publicación sigue siendo necesario para probar la activación de una cuenta real desde Angular.
+
+Ya se puede desadjuntar `SIAUNSCHPilotSharedNetworkOperator` de `SIAUNSCHDeploymentRole`. La Lambda y el Worker conservan sus permisos de ejecución propios y la regla que ya se aplica en el endpoint.
+
 ## Personal de pruebas
 
 `Initialize-PilotStaff.ps1` aprovisiona los nueve roles sintéticos en `sia_unsch_piloto` mediante TLS. Genera contraseñas temporales únicas y guarda el acceso en un archivo DPAPI ignorado por Git. Vuelve a utilizar el mismo archivo al reintentar. Las cuentas exigen cambiar la contraseña temporal y registrar TOTP antes de emitir una sesión.
 
-El 8 de diciembre de 2026 se crearon las nueve cuentas. La API publicada respondió HTTP 200 y `CHANGE_PASSWORD` a las nueve solicitudes iniciales. Las credenciales y el alta de MFA permanecen bajo control del operador. AWS confirmó la identidad verificada y el estado sandbox. El `DryRun` confirmó que el perfil requiere autorización adicional para escribir la política del endpoint. La activación por correo sigue pendiente del cambio de permisos y de la prueba del titular.
+El 8 de diciembre de 2026 se crearon las nueve cuentas. La API publicada respondió HTTP 200 y `CHANGE_PASSWORD` a las nueve solicitudes iniciales. Las credenciales y el alta de MFA permanecen bajo control del operador.
 
 En PowerShell del mismo usuario de Windows, abre la credencial en una ventana local y úsala en el panel del PILOTO. [Panel](https://d2253et4imncjo.cloudfront.net/admin/ingreso)
 
