@@ -38,6 +38,12 @@ psql 'host=<endpoint-RDS> dbname=sia_unsch_piloto user=<DBA> sslmode=verify-full
 
 La vista previa devuelve conteos y el inventario privado de objetos referenciados sin aplicar el borrado. Después de revisar el alcance y obtener autorización, `-v commit_cleanup=true` habilita la transacción de limpieza. Verifica y retira por separado solo las claves identificadas en `sia-unsch-piloto/`. Revisa la bitácora, las notificaciones sin código, las cargas temporales, las conversaciones y el estado académico cuando sus referencias no permiten atribuirlos a una prueba con certeza. Los datos de terceros, el catálogo, las convocatorias, las plantillas y las bases existentes quedan fuera de la operación.
 
-Para la cohorte ficticia de la matriz del 8 de diciembre, ejecuta también el [inventario de examen y resultados](postgresql/06-inventory-integral-fixtures.sql) con la misma conexión TLS. El inventario comprueba el alcance por códigos y por las referencias de los registros de prueba. El script de inscripciones retira asignaciones y calificaciones asociadas al postulante cuando se autoriza su ejecución. El examen, la sede, el aula, el lote y la versión publicada requieren una intervención aparte. Antes de habilitar EXO con participantes reales, revisa ese alcance y autoriza expresamente el retiro del examen ficticio `QA-1208-EXO` y sus registros relacionados. [Matriz de validación](MATRIZ-VALIDACION-2026-12-08.md)
+Para la cohorte ficticia del 8 de diciembre, ejecuta primero el [inventario de examen y resultados](postgresql/06-inventory-integral-fixtures.sql) y la vista previa del [retiro del examen](postgresql/07-retire-integral-test-exam.sql), con la misma conexión TLS. La vista previa devuelve el alcance y revierte la transacción.
+
+```powershell
+psql 'host=<endpoint-RDS> dbname=sia_unsch_piloto user=<DBA> sslmode=verify-full sslrootcert=apps/backend/certs/global-bundle.pem' -W -f infra/pilot/postgresql/07-retire-integral-test-exam.sql
+```
+
+Tras aprobar expresamente el alcance, `-v commit_exam_cleanup=true` retira el examen `QA-1208-EXO`, su única asignación y su historial, la sede y el aula exclusivas, el lote de calificaciones y la versión publicada de prueba. El script aborta si cambia la selección, aparece un vínculo ajeno o queda un evento pendiente del examen. Ejecuta el retiro antes de la limpieza de inscripciones, ya que usa la inscripción ficticia como comprobación de alcance. Aplica la limpieza de inscripciones y objetos de S3 con su autorización correspondiente. [Matriz de validación](MATRIZ-VALIDACION-2026-12-08.md)
 
 Referencia para el contenido del aviso. [Reglamento de la Ley de Protección de Datos Personales](https://www.gob.pe/institucion/anpd/normas-legales/6554453-16-2024-jus)
