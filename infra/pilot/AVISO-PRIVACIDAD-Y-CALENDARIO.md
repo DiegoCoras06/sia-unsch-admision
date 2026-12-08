@@ -1,6 +1,6 @@
 # Aviso de privacidad y calendario del PILOTO
 
-**Borrador para aprobación.** Antes de activar la convocatoria, completar los campos entre corchetes y publicar esta versión en el formulario. La apertura debe ser posterior a la aprobación efectiva.
+**Pendiente de publicar.** El calendario y la retención ya cuentan con autorización. Antes de abrir la convocatoria para inscripciones reales, completa los datos de contacto del responsable y publica el aviso vigente en el formulario.
 
 ## Aviso para participantes
 
@@ -10,20 +10,30 @@ El responsable del tratamiento es **[nombre del responsable y dirección de cont
 
 Cuando autorices el autocompletado y se verifique tu titularidad, el piloto enviará tu DNI a ApiPeru.dev para obtener nombres y apellidos. En la inscripción se guardarán los datos solicitados por el formulario y los registros asociados de la prueba en una base exclusiva del piloto. Usa archivos de prueba para las cargas. AWS procesa y aloja estos datos en Ohio, Estados Unidos. Culqi procesa únicamente operaciones de prueba con tarjetas de su sandbox. Para activar una cuenta por correo se usará la modalidad aprobada para los destinatarios del piloto, si está disponible.
 
-El acceso a los registros se limita a los participantes titulares y al personal autorizado para operar la prueba. Las evidencias académicas se presentan sin nombres, DNI, correos, documentos personales ni tokens. Puedes completar manualmente los campos de identidad cuando la consulta al proveedor esté indisponible, después de acreditar la titularidad. También puedes demostrar el sistema con datos sintéticos en el portal DEMO.
+El acceso a los registros se limita a los participantes titulares y al personal autorizado para operar la prueba. Las evidencias académicas se presentan sin nombres, DNI, correos, documentos personales ni tokens. Puedes completar el formulario manualmente desde el inicio. El autocompletado es opcional. Acredita tu titularidad antes de guardar la inscripción o consultar al proveedor. También puedes demostrar el sistema con datos sintéticos en el portal DEMO.
 
-Proponemos conservar los datos del piloto hasta siete días después del cierre, para verificación y atención de solicitudes. Después se tramitará su supresión en la base y el prefijo del piloto. Las copias automáticas de RDS vencen según su política de retención. La decisión de apertura y la fecha de supresión deben quedar registradas antes de recibir participantes.
+El plazo máximo de retención del piloto es de siete días después del cierre, para verificación y atención de solicitudes. La supresión en la base y el prefijo del piloto se realizará dentro de ese plazo. Las copias automáticas de RDS vencen según su política de retención. La decisión de apertura y la fecha de supresión deben quedar registradas antes de recibir participantes.
 
-## Fechas propuestas para aprobación
+## Calendario aprobado
 
 Hora de Lima (UTC−5). El calendario de DEMO es independiente.
 
-| Hito | Fecha y hora propuesta |
+| Hito | Fecha y hora de Lima |
 | --- | --- |
-| Apertura de inscripción ordinaria y pago de prueba | 9 de diciembre de 2026, 09:00 |
+| Apertura de inscripción ordinaria y pago de prueba | 8 de diciembre de 2026, tras publicar el aviso completo |
 | Cierre de la convocatoria y del acceso académico | 15 de diciembre de 2026, 18:00 |
-| Fin de la retención propuesta y revisión de supresión | 22 de diciembre de 2026, 18:00 |
+| Límite de retención y supresión | 22 de diciembre de 2026, 18:00 |
 
-Antes de abrir, aprobar el responsable y canal de derechos, las fechas, el aviso que quedará versionado en PostgreSQL y el cupo asignado a ApiPeru.dev. Registrar las ventanas de otras modalidades de acuerdo con su secuencia de negocio, si se incluyen en la prueba. Guardar los valores anteriores y comprobar que el cambio se aplica exclusivamente a `sia_unsch_piloto`.
+Antes de abrir, completar el responsable y el canal de derechos, publicar el aviso versionado en PostgreSQL y confirmar el cupo asignado a ApiPeru.dev. Registrar las ventanas de otras modalidades de acuerdo con su secuencia de negocio, si se incluyen en la prueba. Guardar los valores anteriores y comprobar que el cambio se aplica exclusivamente a `sia_unsch_piloto`.
+
+## Limpieza de las pruebas
+
+Anota en privado los códigos de postulante de las pruebas. Al terminar el recorrido, cierra su acceso académico y confirma que sus pagos sandbox y eventos pendientes ya se resolvieron. Con un DBA, ejecuta primero la vista previa del [script de limpieza](postgresql/04-cleanup-test-inscriptions.sql), usando una conexión TLS con validación de la CA y los códigos exactos separados por coma.
+
+```powershell
+psql 'host=<endpoint-RDS> dbname=sia_unsch_piloto user=<DBA> sslmode=verify-full sslrootcert=apps/backend/certs/global-bundle.pem' -W -v 'applicant_codes=<codigo1>,<codigo2>' -f infra/pilot/postgresql/04-cleanup-test-inscriptions.sql
+```
+
+La vista previa devuelve conteos y el inventario privado de objetos referenciados sin aplicar el borrado. Después de revisar el alcance y obtener autorización, `-v commit_cleanup=true` habilita la transacción de limpieza. Verifica y retira por separado solo las claves identificadas en `sia-unsch-piloto/`. Revisa la bitácora, las notificaciones sin código, las cargas temporales, las conversaciones y el estado académico cuando sus referencias no permiten atribuirlos a una prueba con certeza. Los datos de terceros, el catálogo, las convocatorias, las plantillas y las bases existentes quedan fuera de la operación.
 
 Referencia para el contenido del aviso. [Reglamento de la Ley de Protección de Datos Personales](https://www.gob.pe/institucion/anpd/normas-legales/6554453-16-2024-jus)

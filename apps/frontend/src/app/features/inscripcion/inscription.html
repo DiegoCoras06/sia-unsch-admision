@@ -29,7 +29,7 @@
           <h1>Inscripción 2027-I</h1>
           <p class="lead">
             @if (pilotIdentity()) {
-              Piloto académico sin validez institucional. Usa tu DNI autorizado y completa la inscripción de prueba.
+              Proyecto académico sin validez institucional. Completa la inscripción de prueba con tus datos.
             } @else if (identityPreview()) {
               Esta vista previa te permite consultar tu DNI con ApiPeruDev para la demostración.
             } @else {
@@ -74,22 +74,17 @@
           </p>
         }
 
-        @if (academicIdentity() && academicAccess() !== 'active') {
+        @if (identityPreview() && academicAccess() !== 'active') {
           <section class="card" aria-labelledby="academic-heading">
-            <h2 id="academic-heading">{{ pilotIdentity() ? 'Verifica tu identidad' : 'Acceso académico' }}</h2>
+            <h2 id="academic-heading">Acceso académico</h2>
             @if (academicAccess() === 'checking') {
               <p role="status">Comprobando el acceso…</p>
             } @else {
-              @if (pilotIdentity() && !pilotVerifiesWithCode()) {
-                <p>Tras verificar tu identidad, usaremos ApiPeru.dev para completar tus nombres y apellidos en la inscripción de prueba.</p>
-                <button class="btn btn--primary" type="button" (click)="beginPilotIdentity()">Verificar y continuar</button>
-              } @else {
-                <form (submit)="$event.preventDefault(); checkAcademicSession(academicCode.value); academicCode.value = ''">
-                  <label for="academic-code">Código personal de acceso</label>
-                  <input id="academic-code" #academicCode class="input" type="password" autocomplete="off" required />
-                  <button class="btn btn--primary" type="submit">Abrir el formulario</button>
-                </form>
-              }
+              <form (submit)="$event.preventDefault(); checkAcademicSession(academicCode.value); academicCode.value = ''">
+                <label for="academic-code">Código personal de acceso</label>
+                <input id="academic-code" #academicCode class="input" type="password" autocomplete="off" required />
+                <button class="btn btn--primary" type="submit">Abrir el formulario</button>
+              </form>
               @if (academicError(); as error) {
                 <p role="alert" class="field-error">{{ error }}</p>
               }
@@ -201,7 +196,9 @@
                 <fieldset class="sub" aria-describedby="sub-id-hint">
                   <legend class="sub__title">Identidad</legend>
                   <p id="sub-id-hint" class="sub__hint">
-                    @if (academicIdentity()) {
+                    @if (pilotIdentity()) {
+                      Puedes escribir tus datos manualmente. Si acreditas tu DNI, ApiPeru.dev completa tus nombres y apellidos al ingresar los ocho dígitos.
+                    } @else if (identityPreview()) {
                       Escribe los ocho dígitos de tu DNI para autocompletar nombres y apellidos con ApiPeruDev.
                     } @else if (options()?.identitySimulated) {
                       Puedes usar un DNI de ejemplo para probar el autocompletado.
@@ -306,6 +303,27 @@
                       }
                       @if (err('documentNumber'); as e) {
                         <p class="field-error" id="e-documentNumber">{{ e }}</p>
+                      }
+                      @if (pilotIdentity() && academicAccess() !== 'active') {
+                        <details class="consent" id="pilot-accreditation">
+                          <summary>Acreditar mi DNI</summary>
+                          <p class="field-note">Puedes completar los campos ahora. Acredita tu titularidad para consultar ApiPeru.dev o guardar la inscripción.</p>
+                          @if (!consent()) {
+                            <p class="field-note" role="status">El aviso de privacidad del piloto se publicará antes de abrir la convocatoria.</p>
+                          } @else if (academicAccess() === 'checking') {
+                            <p class="field-note" role="status">Comprobando el acceso…</p>
+                          } @else if (pilotVerifiesWithCode()) {
+                            <label for="pilot-academic-code">Código personal de acceso</label>
+                            <input id="pilot-academic-code" #pilotCode class="input" type="password" autocomplete="off"
+                              (keydown.enter)="$event.preventDefault(); accreditPilotDocument(pilotCode)" />
+                            <button class="btn btn--quiet" type="button" (click)="accreditPilotDocument(pilotCode)">Acreditar DNI</button>
+                          } @else {
+                            <button class="btn btn--quiet" type="button" (click)="beginPilotIdentity()">Verificar mi DNI</button>
+                          }
+                          @if (academicError(); as error) {
+                            <p class="field-error" role="alert">{{ error }}</p>
+                          }
+                        </details>
                       }
                     </div>
                   </div>
@@ -1032,11 +1050,13 @@
                       [attr.aria-describedby]="err('consentAccepted') ? 'e-consentAccepted' : null"
                       [attr.aria-invalid]="!!err('consentAccepted')"
                     />
-                    <span
-                      ><strong>Datos personales.</strong> Autorizo a la UNSCH a tratar mis datos
-                      solo para el concurso de admisión, según la Ley N.° 29733. Se conservan 5 años
-                      después de cerrar la convocatoria y luego se anonimizan.</span
-                    >
+                    @if (pilotIdentity()) {
+                      <span><strong>Datos personales.</strong> Acepto el aviso del proyecto académico y el tratamiento de mis datos para esta prueba. El plazo máximo de retención es de siete días después del cierre.</span>
+                    } @else {
+                      <span><strong>Datos personales.</strong> Autorizo a la UNSCH a tratar mis datos
+                        solo para el concurso de admisión, según la Ley N.° 29733. Se conservan 5 años
+                        después de cerrar la convocatoria y luego se anonimizan.</span>
+                    }
                   </label>
                   @if (err('consentAccepted'); as e) {
                     <p class="field-error" id="e-consentAccepted">

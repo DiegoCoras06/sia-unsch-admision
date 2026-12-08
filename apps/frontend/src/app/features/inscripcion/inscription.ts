@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import type {
@@ -20,7 +20,7 @@ import type {
   OptionSummaryDto,
 } from '@sia/contracts';
 import { SYNTHETIC_DNI_PATTERN } from '@sia/contracts';
-import { finalize, startWith, type Observable } from 'rxjs';
+import { finalize, merge, startWith, takeUntil, type Observable } from 'rxjs';
 import { AccountSession } from '../../core/account-session';
 import { ApiService, apiErrorCode, apiErrorDetails, apiErrorMessage } from '../../core/api.service';
 import { CallStore } from '../../core/call.store';
@@ -244,6 +244,7 @@ export class InscriptionPage {
   >('idle');
   protected readonly simulated = signal(false);
   private readonly previewBusy = signal(false);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly previewRequested = new URLSearchParams(window.location.search).get('acceso') === 'academico';
   protected readonly pilotIdentity = computed(() => this.options()?.pilotIdentityRequired === true);
   protected readonly identityPreview = computed(() => this.previewRequested && !this.pilotIdentity());
@@ -385,7 +386,10 @@ export class InscriptionPage {
     });
     void inject(AccountSession)
       .consent()
-      .then((c) => this.consent.set(c))
+      .then((c) => {
+        this.consent.set(c);
+        if (this.pilotIdentity()) this.lookupAuthorizedIdentity();
+      })
       .catch(() => undefined);
 
     // Al elegir modalidad: primer tipo disponible y reinicio del programa.
@@ -461,17 +465,20 @@ export class InscriptionPage {
       const doc = raw.trim();
       this.identityFullName.set(null);
       this.identityCheckDigit.set(null);
+      this.identityLookupError.set(null);
       if (this.lookupState() === 'found') this.clearNames();
+      this.lookupState.set('idle');
       if (this.form.controls.documentType.value !== 'DNI' || !/^\d{8}$/.test(doc)) {
-        this.lookupState.set('idle');
         return;
       }
-      if (this.academicIdentity()) {
-        this.lookupState.set('idle');
-        lookupTimer = setTimeout(() => this.lookupAuthorizedIdentity(), 250);
-        return;
-      }
-      lookupTimer = setTimeout(() => this.lookup(doc), 250);
+      lookupTimer = setTimeout(() => {
+        if (this.academicIdentity()) {
+          if (this.canPreviewIdentity()) this.lookupAuthorizedIdentity();
+          else if (!this.previewBusy()) this.lookupState.set('manual');
+        } else if (this.options()) {
+          this.lookup(doc);
+        }
+      }, 250);
     });
     this.form.controls.documentType.valueChanges.subscribe(() => {
       this.clearNames();
@@ -560,6 +567,7 @@ export class InscriptionPage {
   protected canPreviewIdentity(): boolean {
     const doc = this.form.controls.documentNumber.value.trim();
     return this.academicAccess() === 'active' &&
+      (!this.pilotIdentity() || this.consent() !== null) &&
       !this.previewBusy() && this.form.controls.documentType.value === 'DNI' &&
       /^\d{8}$/.test(doc) && !SYNTHETIC_DNI_PATTERN.test(doc);
   }
@@ -572,6 +580,7 @@ export class InscriptionPage {
         next: ({ active, method }) => {
           this.pilotVerifiesWithCode.set(method === 'academic');
           this.academicAccess.set(active ? 'active' : 'required');
+          if (active) this.lookupAuthorizedIdentity();
         },
         error: (error) => this.resetPilotAccess(apiErrorMessage(error)),
       });
@@ -584,6 +593,16 @@ export class InscriptionPage {
         this.academicError.set(apiErrorMessage(error));
       },
     });
+  }
+
+  protected accreditPilotDocument(input: HTMLInputElement): void {
+    const code = input.value.trim();
+    if (!code) {
+      input.focus();
+      return;
+    }
+    input.value = '';
+    this.checkAcademicSession(code);
   }
 
   protected beginPilotIdentity(): void {
@@ -618,8 +637,10 @@ export class InscriptionPage {
     this.academicAccess.set('checking');
     this.api.completePilotIdentity(code, state).subscribe({
       next: (active) => {
-        if (active) this.academicAccess.set('active');
-        else this.resetPilotAccess('No se pudo verificar tu identidad.');
+        if (active) {
+          this.academicAccess.set('active');
+          this.lookupAuthorizedIdentity();
+        } else this.resetPilotAccess('No se pudo verificar tu identidad.');
       },
       error: (error) => this.resetPilotAccess(apiErrorMessage(error)),
     });
@@ -643,7 +664,11 @@ export class InscriptionPage {
     const stillCurrent = () => this.form.controls.documentNumber.value.trim() === dni &&
       this.form.controls.documentType.value === 'DNI';
     this.lookupState.set('loading');
-    lookup.subscribe({
+    const documentChanged = merge(
+      this.form.controls.documentNumber.valueChanges,
+      this.form.controls.documentType.valueChanges,
+    );
+    lookup.pipe(takeUntil(documentChanged), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (r) => {
         if (!stillCurrent()) return;
         this.simulated.set(r.simulated);
@@ -805,6 +830,21 @@ export class InscriptionPage {
     }
     if (this.identityPreview()) {
       this.serverError.set('Esta vista previa no guarda inscripciones.');
+      return;
+    }
+    if (this.pilotIdentity() && !this.consent()) {
+      this.serverError.set('El aviso de privacidad del piloto aún no está disponible. Todavía no se pueden guardar inscripciones.');
+      return;
+    }
+    if (this.pilotIdentity() && this.academicAccess() !== 'active') {
+      this.goTo(0);
+      this.serverError.set('Acredita tu DNI antes de guardar la inscripción. Puedes completar los datos manualmente.');
+      setTimeout(() => {
+        const accreditation = document.querySelector<HTMLDetailsElement>('#pilot-accreditation');
+        if (!accreditation) return;
+        accreditation.open = true;
+        accreditation.querySelector('summary')?.focus();
+      }, 0);
       return;
     }
     this.submitted.set(true);
