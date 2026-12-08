@@ -1,0 +1,200 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvokeOnlyPilotIdentityAndSandbox",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": [
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-IdentityPreview",
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-CulqiSandbox"
+      ],
+      "Condition": {
+        "ArnEquals": {
+          "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-ApiRuntime"
+        },
+        "StringEquals": {
+          "aws:SourceVpce": "vpce-00a8c513a42b39e78"
+        }
+      }
+    },
+    {
+      "Sid": "WriteAppLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": [
+        "arn:aws:logs:us-east-2:601068118284:log-group:/aws/lambda/SiaUnsch-pilot-*",
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-pilot-Api-*",
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-pilot-Web-*",
+        "arn:aws:logs:us-east-2:601068118284:log-group:SiaUnsch-pilot-Worker-*"
+      ]
+    },
+    {
+      "Sid": "LambdaManagedVpcInterfaces",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateNetworkInterface",
+        "ec2:DeleteNetworkInterface",
+        "ec2:AssignPrivateIpAddresses",
+        "ec2:UnassignPrivateIpAddresses",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeSubnets"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2"
+        }
+      }
+    },
+    {
+      "Sid": "BlockEniChangesFromFunctionCode",
+      "Effect": "Deny",
+      "Action": [
+        "ec2:CreateNetworkInterface",
+        "ec2:DeleteNetworkInterface",
+        "ec2:AssignPrivateIpAddresses",
+        "ec2:UnassignPrivateIpAddresses"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "ArnLike": {
+          "lambda:SourceFunctionArn": [
+            "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-pilot-Api-*",
+            "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-pilot-Worker-*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "UseMainEventsQueue",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:GetQueueAttributes",
+        "sqs:GetQueueUrl",
+        "sqs:SendMessage",
+        "sqs:ReceiveMessage",
+        "sqs:DeleteMessage",
+        "sqs:ChangeMessageVisibility"
+      ],
+      "Resource": "arn:aws:sqs:us-east-2:601068118284:sia-unsch-piloto-events",
+      "Condition": {
+        "ArnEquals": {
+          "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-WorkerRuntime"
+        }
+      }
+    },
+    {
+      "Sid": "UsePrivateDocuments",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-piloto/*",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "601068118284"
+        },
+        "ArnEquals": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::601068118284:role/SiaUnsch-pilot-ApiRuntime",
+            "arn:aws:iam::601068118284:role/SiaUnsch-pilot-WorkerRuntime"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ReadCdkPortalAssets",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:GetObjectVersion"
+      ],
+      "Resource": "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2/*",
+      "Condition": {
+        "ArnLike": {
+          "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-Web-*"
+        }
+      }
+    },
+    {
+      "Sid": "DecryptCdkPortalAssets",
+      "Effect": "Allow",
+      "Action": "kms:Decrypt",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "s3.us-east-2.amazonaws.com",
+          "kms:CallerAccount": "601068118284"
+        },
+        "StringLike": {
+          "kms:EncryptionContext:aws:s3:arn": [
+            "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2",
+            "arn:aws:s3:::cdk-hnb659fds-assets-601068118284-us-east-2/*"
+          ]
+        },
+        "ArnLike": {
+          "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-Web-*"
+        }
+      }
+    },
+    {
+      "Sid": "ManagePortalObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:GetObjectVersion",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion",
+        "s3:AbortMultipartUpload"
+      ],
+      "Resource": "arn:aws:s3:::siaunsch-pilot-web-*/*",
+      "Condition": {
+        "ArnLike": {
+          "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-Web-*"
+        }
+      }
+    },
+    {
+      "Sid": "ManageOnlyPortalBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucketLocation",
+        "s3:GetBucketPolicy",
+        "s3:PutBucketPolicy",
+        "s3:ListBucket",
+        "s3:ListBucketVersions"
+      ],
+      "Resource": "arn:aws:s3:::siaunsch-pilot-web-*",
+      "Condition": {
+        "ArnLike": {
+          "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-Web-*"
+        }
+      }
+    },
+    {
+      "Sid": "InvalidatePortalCache",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:CreateInvalidation",
+        "cloudfront:GetInvalidation"
+      ],
+      "Resource": "arn:aws:cloudfront::601068118284:distribution/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "sia-unsch-admision"
+        },
+        "ArnLike": {
+          "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-Web-*"
+        }
+      }
+    }
+  ]
+}
