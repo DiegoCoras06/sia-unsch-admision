@@ -229,6 +229,15 @@ export class ApiService {
       code ? { operation: 'academic-redeem', code } : { operation: 'academic-status' },
     ).pipe(map((r) => r.data.active));
 
+  beginPilotIdentity = () =>
+    this.http.post<ApiResponse<{ url: string }>>(`${API}/identity/preview`, { operation: 'pilot-start' })
+      .pipe(map((r) => r.data.url));
+
+  completePilotIdentity = (code: string, state: string) =>
+    this.http.post<ApiResponse<{ active: boolean }>>(`${API}/identity/preview`, {
+      operation: 'pilot-finish', code, state,
+    }).pipe(map((r) => r.data.active));
+
   academicIdentity = (documentNumber: string) =>
     this.http.post<ApiResponse<IdentityResultDto>>(`${API}/identity/preview`, {
       operation: 'academic-lookup', documentNumber,

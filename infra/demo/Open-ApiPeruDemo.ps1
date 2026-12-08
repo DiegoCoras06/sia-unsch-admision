@@ -2,8 +2,7 @@
 param(
     [Parameter(Mandatory, ParameterSetName = 'Abrir')][ValidateRange(1, 100)][int]$Cupo,
     [Parameter(ParameterSetName = 'Abrir')][ValidateRange(1, 180)][int]$Minutos = 60,
-    [Parameter(Mandatory, ParameterSetName = 'Cerrar')][switch]$Cerrar,
-    [Parameter(ParameterSetName = 'Emitir')][ValidatePattern('^https://[a-z0-9.-]+$')][string]$OrigenPiloto
+    [Parameter(Mandatory, ParameterSetName = 'Cerrar')][switch]$Cerrar
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,15 +26,13 @@ try {
     $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureDni)
     $dni = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer).Trim()
     if ($dni -cnotmatch '^[0-9]{8}$') { throw 'El DNI debe tener ocho digitos.' }
-    $action = if ($OrigenPiloto) { 'issue-pilot-code' } else { 'issue-code' }
-    $code = $dni | node $operator $action
+    $code = $dni | node $operator issue-code
     if ($LASTEXITCODE -ne 0 -or $code -cnotmatch '^[A-Za-z0-9._-]{32,1000}$') {
         throw 'No se pudo emitir el codigo. Verifica el acceso AWS y que la ventana academica tenga cupo.'
     }
     Set-Clipboard -Value $code
     Write-Output 'Codigo copiado. Entregalo en privado al titular y limpia el portapapeles al terminar.'
-    $origin = if ($OrigenPiloto) { $OrigenPiloto } else { 'https://d1rbkzu153dwg3.cloudfront.net' }
-    Write-Output "Enlace comun $origin/inscripcion?acceso=academico&ngsw-bypass=1"
+    Write-Output 'Enlace comun https://d1rbkzu153dwg3.cloudfront.net/inscripcion?acceso=academico&ngsw-bypass=1'
 } finally {
     if ($pointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
     $secureDni.Dispose()

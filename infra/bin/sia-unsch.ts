@@ -90,6 +90,7 @@ new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
     secretArn: String(app.node.tryGetContext('identityPreviewSecretArn') ?? ''),
     documentsBucket: String(app.node.tryGetContext('identityPreviewBucket') ?? ''),
     ...(app.node.tryGetContext('identityPilotOrigin') && { pilotOrigin: String(app.node.tryGetContext('identityPilotOrigin')) }),
+    ...(app.node.tryGetContext('identityPilotOidcConfig') && { pilotOidcConfig: String(app.node.tryGetContext('identityPilotOidcConfig')) }),
   } }),
   ...(culqiSandbox && { culqiSandbox: {
     assetPath: culqiAssetPath,

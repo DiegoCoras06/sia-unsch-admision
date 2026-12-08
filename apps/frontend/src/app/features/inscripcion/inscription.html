@@ -76,15 +76,20 @@
 
         @if (academicIdentity() && academicAccess() !== 'active') {
           <section class="card" aria-labelledby="academic-heading">
-            <h2 id="academic-heading">Acceso académico</h2>
+            <h2 id="academic-heading">{{ pilotIdentity() ? 'Verifica tu identidad' : 'Acceso académico' }}</h2>
             @if (academicAccess() === 'checking') {
               <p role="status">Comprobando el acceso…</p>
             } @else {
-              <form (submit)="$event.preventDefault(); checkAcademicSession(academicCode.value); academicCode.value = ''">
-                <label for="academic-code">Código personal de acceso</label>
-                <input id="academic-code" #academicCode class="input" type="password" autocomplete="off" required />
-                <button class="btn btn--primary" type="submit">Abrir el formulario</button>
-              </form>
+              @if (pilotIdentity()) {
+                <p>Tras verificar tu identidad, usaremos ApiPeru.dev para completar tus nombres y apellidos en la inscripción de prueba.</p>
+                <button class="btn btn--primary" type="button" (click)="beginPilotIdentity()">Verificar y continuar</button>
+              } @else {
+                <form (submit)="$event.preventDefault(); checkAcademicSession(academicCode.value); academicCode.value = ''">
+                  <label for="academic-code">Código personal de acceso</label>
+                  <input id="academic-code" #academicCode class="input" type="password" autocomplete="off" required />
+                  <button class="btn btn--primary" type="submit">Abrir el formulario</button>
+                </form>
+              }
               @if (academicError(); as error) {
                 <p role="alert" class="field-error">{{ error }}</p>
               }

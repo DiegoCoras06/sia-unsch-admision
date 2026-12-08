@@ -17,7 +17,7 @@ export interface ApiStackProps extends StackProps, LambdaRuntimeConfig {
   readonly publicAccess?: boolean;
   readonly demoWorkerEnabled?: boolean;
   readonly pilotCulqiSandbox?: boolean;
-  readonly identityPreview?: { assetPath: string; secretArn: string; documentsBucket: string; pilotOrigin?: string };
+  readonly identityPreview?: { assetPath: string; secretArn: string; documentsBucket: string; pilotOrigin?: string; pilotOidcConfig?: string };
   readonly culqiSandbox?: CulqiSandboxProps;
   readonly sesSandbox?: { assetPath: string; workerRoleArn: string };
   readonly openRouterDemo?: { assetPath: string; secretArn: string };
@@ -141,6 +141,22 @@ export class ApiStack extends Stack {
     if (config.pilotOrigin && !/^https:\/\/[a-z0-9-]+\.cloudfront\.net$/.test(config.pilotOrigin)) {
       throw new Error('Configura exactamente el origen HTTPS de CloudFront del piloto.');
     }
+    if (config.pilotOidcConfig && !config.pilotOrigin) throw new Error('OIDC requiere el origen explícito del piloto.');
+    if (config.pilotOidcConfig) {
+      const allowedFields = new Set([
+        'issuer', 'authorizationUrl', 'tokenUrl', 'jwksUrl', 'clientId', 'requiredAcr', 'documentClaim', 'scope', 'quota',
+      ]);
+      let publicConfig: unknown;
+      try {
+        publicConfig = JSON.parse(config.pilotOidcConfig);
+      } catch {
+        throw new Error('La metadata pública OIDC debe ser un objeto JSON válido.');
+      }
+      if (!publicConfig || typeof publicConfig !== 'object' || Array.isArray(publicConfig) ||
+          Object.entries(publicConfig).some(([key, value]) =>
+            !allowedFields.has(key) || (key === 'quota' ? typeof value !== 'number' : typeof value !== 'string')
+          )) throw new Error('La configuración OIDC en CDK admite únicamente la metadata pública del proveedor.');
+    }
     const role = new Role(this, 'IdentityPreviewRole', {
       roleName: `${base}Role`, assumedBy: new ServicePrincipal('lambda.amazonaws.com'),
     });
@@ -159,6 +175,16 @@ export class ApiStack extends Stack {
     role.addToPolicy(new PolicyStatement({
       actions: ['s3:PutObject'], resources: [academicWindow], conditions: { Null: { 's3:if-match': 'false' } },
     }));
+    if (config.pilotOidcConfig) {
+      const quota = `arn:${this.partition}:s3:::${config.documentsBucket}/sia-unsch-piloto/identity-access/quota.json`;
+      role.addToPolicy(new PolicyStatement({ actions: ['s3:GetObject'], resources: [quota] }));
+      role.addToPolicy(new PolicyStatement({
+        actions: ['s3:PutObject'], resources: [quota], conditions: { Null: { 's3:if-match': 'false' } },
+      }));
+      role.addToPolicy(new PolicyStatement({
+        actions: ['s3:PutObject'], resources: [quota], conditions: { StringEquals: { 's3:if-none-match': '*' } },
+      }));
+    }
     const preview = new Function(this, 'IdentityPreviewFunction', {
       functionName: base,
       runtime: Runtime.NODEJS_22_X,
@@ -175,6 +201,7 @@ export class ApiStack extends Stack {
         IDENTITY_BUCKET_OWNER: this.account,
         IDENTITY_PREVIEW_SECRET_ARN: config.secretArn,
         ...(config.pilotOrigin && { IDENTITY_PILOT_ORIGIN: config.pilotOrigin }),
+        ...(config.pilotOidcConfig && { IDENTITY_PILOT_OIDC_CONFIG: config.pilotOidcConfig }),
       },
     });
     api.addRoutes({

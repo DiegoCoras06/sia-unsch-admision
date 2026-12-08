@@ -379,7 +379,7 @@ export class InscriptionPage {
       this.options.set(o);
       if (this.pilotIdentity()) {
         this.draft.set(null);
-        if (!this.previewRequested) this.checkAcademicSession();
+        this.continuePilotIdentity();
       }
     });
     void inject(AccountSession)
@@ -573,6 +573,50 @@ export class InscriptionPage {
         this.academicError.set(apiErrorMessage(error));
       },
     });
+  }
+
+  protected beginPilotIdentity(): void {
+    this.academicAccess.set('checking');
+    this.academicError.set(null);
+    this.api.beginPilotIdentity().subscribe({
+      next: (location) => {
+        if (/^https:\/\//.test(location)) window.location.assign(location);
+        else this.resetPilotAccess('No se pudo abrir el servicio de identidad.');
+      },
+      error: (error) => this.resetPilotAccess(apiErrorMessage(error)),
+    });
+  }
+
+  private continuePilotIdentity(): void {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get('code');
+    const state = url.searchParams.get('state');
+    const providerError = url.searchParams.has('error');
+    if (!code && !state && !providerError) {
+      this.checkAcademicSession();
+      return;
+    }
+    for (const field of ['code', 'state', 'error', 'error_description', 'error_uri', 'iss']) {
+      url.searchParams.delete(field);
+    }
+    window.history.replaceState(window.history.state, '', url);
+    if (!code || !state || providerError) {
+      this.resetPilotAccess('La verificación no terminó. Puedes iniciarla de nuevo.');
+      return;
+    }
+    this.academicAccess.set('checking');
+    this.api.completePilotIdentity(code, state).subscribe({
+      next: (active) => {
+        if (active) this.academicAccess.set('active');
+        else this.resetPilotAccess('No se pudo verificar tu identidad.');
+      },
+      error: (error) => this.resetPilotAccess(apiErrorMessage(error)),
+    });
+  }
+
+  private resetPilotAccess(message: string): void {
+    this.academicAccess.set('required');
+    this.academicError.set(message);
   }
 
   protected lookupAuthorizedIdentity(): void {

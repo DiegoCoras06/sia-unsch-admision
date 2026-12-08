@@ -6,6 +6,9 @@ import { lookupPreviewIdentity } from './modules/usuarios/application/identity-p
 import { ApiPeruIdentityProvider } from './modules/usuarios/infrastructure/apiperu-identity-provider.js';
 import { academicCredentials } from './modules/usuarios/infrastructure/academic-credentials.js';
 import { academicIdentityHandler } from './modules/usuarios/presentation/academic-identity-handler.js';
+import { PilotSelfService } from './modules/usuarios/application/pilot-self-service.js';
+import { pilotHolderSessions, pilotOidcVerifier } from './modules/usuarios/infrastructure/pilot-oidc-verifier.js';
+import { pilotSelfServiceHandler } from './modules/usuarios/presentation/pilot-self-service-handler.js';
 
 const region = process.env['AWS_REGION'] ?? 'us-east-2';
 const origin = process.env['IDENTITY_PREVIEW_ORIGIN'] ?? '';
@@ -18,6 +21,7 @@ const storage = new S3Client({ region });
 const secretSchema = z.strictObject({
   apiPeruToken: z.string().min(8).regex(/^\S+$/),
   invitationKey: z.string().regex(/^[a-f0-9]{64}$/i),
+  pilotOidcClientSecret: z.unknown().optional(),
 });
 let saved: { value: z.infer<typeof secretSchema>; expiresAt: number } | undefined;
 
@@ -68,18 +72,59 @@ const provider = async () => new ApiPeruIdentityProvider((await configuration())
 const identify = (dni: string) => lookupPreviewIdentity(provider, dni);
 const preview = academicIdentityHandler(new AcademicIdentity(store, credentials, identify), origin);
 
-const pilot = pilotOrigin && pilotOrigin !== origin && /^https:\/\/[a-z0-9.-]+$/i.test(pilotOrigin)
-  ? new AcademicIdentity(store, academicCredentials(async () => Buffer.from((await configuration()).invitationKey, 'hex'), pilotOrigin), identify)
-  : undefined;
-const pilotHttp = pilot && pilotOrigin ? academicIdentityHandler(pilot, pilotOrigin, '/api/v1') : undefined;
-const pilotInvocation = z.discriminatedUnion('operation', [
-  z.strictObject({ operation: z.literal('pilot-issue'), documentNumber: z.string().regex(/^\d{8}$/), consent: z.literal(true) }),
-  z.strictObject({
-    operation: z.literal('pilot-verify'),
-    documentNumber: z.string().regex(/^\d{8}$/),
-    session: z.string().min(32).max(1000).regex(/^[A-Za-z0-9._-]+$/),
-  }),
-]);
+const quotaKey = 'sia-unsch-piloto/identity-access/quota.json';
+const quotaState = z.object({
+  used: z.number().int().min(0).max(100),
+  holders: z.record(z.string().regex(/^[0-9a-f]{64}$/), z.number().int().min(1).max(2)),
+});
+
+async function reservePilotQuota(hash: string, limit: number): Promise<boolean> {
+  if (limit === 0) return false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const result = await storage.send(new GetObjectCommand({ ...storageLocation, Key: quotaKey }), timeout());
+      if (!result.ETag || !result.Body) throw new Error('No se pudo leer la cuota.');
+      const state = quotaState.parse(JSON.parse(await result.Body.transformToString()));
+      const usedByHolder = state.holders[hash] ?? 0;
+      if (state.used >= limit || usedByHolder >= 2) return false;
+      state.used++;
+      state.holders[hash] = usedByHolder + 1;
+      if (await put(quotaKey, JSON.stringify(state), result.ETag)) return true;
+    } catch (error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+      if (status !== 404 && status !== 403) throw error;
+      if (await put(quotaKey, JSON.stringify({ used: 1, holders: { [hash]: 1 } }))) return true;
+    }
+  }
+  throw new Error('No se pudo reservar una consulta del piloto.');
+}
+
+const pilotConfig = z.strictObject({
+  issuer: z.url(), authorizationUrl: z.url(), tokenUrl: z.url(), jwksUrl: z.url(),
+  clientId: z.string().min(1), requiredAcr: z.string().min(1), documentClaim: z.string().min(1),
+  scope: z.string().regex(/^openid(?: |$)/), quota: z.number().int().min(0).max(100),
+});
+function createPilot(frontend: string): PilotSelfService | undefined {
+  try {
+    const config = pilotConfig.parse(JSON.parse(process.env['IDENTITY_PILOT_OIDC_CONFIG'] ?? 'null'));
+    const key = async () => Buffer.from((await configuration()).invitationKey, 'hex');
+    const verifier = pilotOidcVerifier(config, frontend, key, async () => {
+      const secret = (await configuration()).pilotOidcClientSecret;
+      return secret === undefined ? undefined : z.string().min(1).parse(secret);
+    });
+    return new PilotSelfService(verifier, pilotHolderSessions(frontend, key), (hash) => reservePilotQuota(hash, config.quota), identify);
+  } catch {
+    return undefined;
+  }
+}
+const validPilotOrigin = pilotOrigin && pilotOrigin !== origin && /^https:\/\/[a-z0-9.-]+$/i.test(pilotOrigin) ? pilotOrigin : undefined;
+const pilot = validPilotOrigin ? createPilot(validPilotOrigin) : undefined;
+const pilotHttp = validPilotOrigin ? pilotSelfServiceHandler(pilot, validPilotOrigin) : undefined;
+const pilotInvocation = z.strictObject({
+  operation: z.literal('pilot-verify'),
+  documentNumber: z.string().regex(/^\d{8}$/),
+  session: z.string().min(32).max(1000).regex(/^[A-Za-z0-9._-]+$/),
+});
 const requestOrigin = z.object({ headers: z.object({ origin: z.string() }) });
 
 export async function handler(event: unknown) {
@@ -87,16 +132,12 @@ export async function handler(event: unknown) {
   if (input.success) {
     if (!pilot) return { error: 'PILOT_DISABLED' };
     try {
-      if (input.data.operation === 'pilot-verify') {
-        return { authorized: await pilot.sessionAuthorizes(input.data.session, input.data.documentNumber) };
-      }
-      const accessCode = await pilot.issue(input.data.documentNumber, { allowWithoutQuota: true });
-      return accessCode ? { accessCode } : { error: 'ACADEMIC_DENIED' };
+      return { authorized: await pilot.sessionAuthorizes(input.data.session, input.data.documentNumber) };
     } catch {
       return { error: 'ACADEMIC_UNAVAILABLE' };
     }
   }
   const browser = requestOrigin.safeParse(event);
-  if (pilotHttp && browser.success && browser.data.headers.origin === pilotOrigin) return pilotHttp(event);
+  if (pilotHttp && browser.success && browser.data.headers.origin === validPilotOrigin) return pilotHttp(event);
   return preview(event);
 }
