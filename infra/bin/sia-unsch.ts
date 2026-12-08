@@ -91,6 +91,7 @@ new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
     documentsBucket: String(app.node.tryGetContext('identityPreviewBucket') ?? ''),
     ...(app.node.tryGetContext('identityPilotOrigin') && { pilotOrigin: String(app.node.tryGetContext('identityPilotOrigin')) }),
     ...(app.node.tryGetContext('identityPilotOidcConfig') && { pilotOidcConfig: String(app.node.tryGetContext('identityPilotOidcConfig')) }),
+    ...(String(app.node.tryGetContext('identityPilotAcademic')) === 'true' && { pilotAcademic: true }),
   } }),
   ...(culqiSandbox && { culqiSandbox: {
     assetPath: culqiAssetPath,

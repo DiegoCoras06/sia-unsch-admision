@@ -80,7 +80,7 @@
             @if (academicAccess() === 'checking') {
               <p role="status">Comprobando el acceso…</p>
             } @else {
-              @if (pilotIdentity()) {
+              @if (pilotIdentity() && !pilotVerifiesWithCode()) {
                 <p>Tras verificar tu identidad, usaremos ApiPeru.dev para completar tus nombres y apellidos en la inscripción de prueba.</p>
                 <button class="btn btn--primary" type="button" (click)="beginPilotIdentity()">Verificar y continuar</button>
               } @else {

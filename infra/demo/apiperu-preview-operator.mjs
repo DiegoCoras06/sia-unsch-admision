@@ -68,21 +68,23 @@ export async function invokeAcademic(payload) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
+    const pilot = process.argv.includes('--pilot');
+    const scope = pilot ? 'pilot-academic' : 'academic';
     if (process.argv[2] === 'prepare-secret') {
       console.log(JSON.stringify(await prepareSecret()));
     } else if (process.argv[2] === 'open-room') {
-      const { ok } = await invokeAcademic({ operation: 'academic-open', limit: Number(process.argv[3]), minutes: Number(process.argv[4]) });
+      const { ok } = await invokeAcademic({ operation: `${scope}-open`, limit: Number(process.argv[3]), minutes: Number(process.argv[4]) });
       if (!ok) throw new Error('YA_HAY_UNA_VENTANA_ACTIVA');
       console.log('VENTANA_ACADEMICA_ABIERTA');
     } else if (process.argv[2] === 'close-room') {
-      const { ok } = await invokeAcademic({ operation: 'academic-close' });
+      const { ok } = await invokeAcademic({ operation: `${scope}-close` });
       if (!ok) throw new Error('VENTANA_NO_CERRADA');
       console.log('VENTANA_ACADEMICA_CERRADA');
     } else if (process.argv[2] === 'issue-code') {
       if (process.stdin.isTTY || process.stdout.isTTY) throw new Error('USA_EL_SCRIPT_OPEN_APIPERU_DEMO');
       const dni = readFileSync(0, 'utf8').trim();
       if (!/^\d{8}$/.test(dni)) throw new Error('DNI_INVALIDO');
-      const { accessCode } = await invokeAcademic({ operation: 'academic-issue', documentNumber: dni, consent: true });
+      const { accessCode } = await invokeAcademic({ operation: `${scope}-issue`, documentNumber: dni, consent: true });
       if (typeof accessCode !== 'string') throw new Error('FALTA_CODIGO_ACADEMICO');
       process.stdout.write(accessCode);
     } else throw new Error('OPERACION_NO_RECONOCIDA');

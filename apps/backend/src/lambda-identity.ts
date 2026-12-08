@@ -56,7 +56,8 @@ async function put(key: string, body: string | Buffer, version?: string): Promis
   }
 }
 
-const store = {
+function windowStore(prefix: string, windowKey: string) {
+  return {
   async read() {
     const result = await storage.send(new GetObjectCommand({ ...storageLocation, Key: windowKey }), timeout());
     if (!result.ETag || !result.Body) throw new Error('Falta la configuración académica.');
@@ -65,7 +66,9 @@ const store = {
   },
   write: (window: AcademicWindow, version?: string) => put(windowKey, JSON.stringify(window), version),
   claim: (id: string) => put(`${prefix}${id}`, Buffer.alloc(0)),
-};
+  };
+}
+const store = windowStore(prefix, windowKey);
 
 const credentials = academicCredentials(async () => Buffer.from((await configuration()).invitationKey, 'hex'), origin);
 const provider = async () => new ApiPeruIdentityProvider((await configuration()).apiPeruToken, undefined, 4200);
@@ -118,21 +121,53 @@ function createPilot(frontend: string): PilotSelfService | undefined {
   }
 }
 const validPilotOrigin = pilotOrigin && pilotOrigin !== origin && /^https:\/\/[a-z0-9.-]+$/i.test(pilotOrigin) ? pilotOrigin : undefined;
-const pilot = validPilotOrigin ? createPilot(validPilotOrigin) : undefined;
-const pilotHttp = validPilotOrigin ? pilotSelfServiceHandler(pilot, validPilotOrigin) : undefined;
+const pilotAcademic = validPilotOrigin && process.env['IDENTITY_PILOT_ACCESS_MODE'] === 'academic'
+  ? new AcademicIdentity(
+      windowStore('sia-unsch-piloto/identity-access/', 'sia-unsch-piloto/identity-access/academic-window.json'),
+      academicCredentials(async () => Buffer.from((await configuration()).invitationKey, 'hex'), validPilotOrigin),
+      identify,
+    )
+  : undefined;
+const pilot = validPilotOrigin && !pilotAcademic ? createPilot(validPilotOrigin) : undefined;
+const pilotHttp = validPilotOrigin ? pilotSelfServiceHandler(
+  pilotAcademic ? { method: 'academic', identity: pilotAcademic } : pilot ? { method: 'oidc', identity: pilot } : undefined,
+  validPilotOrigin,
+) : undefined;
 const pilotInvocation = z.strictObject({
   operation: z.literal('pilot-verify'),
   documentNumber: z.string().regex(/^\d{8}$/),
   session: z.string().min(32).max(1000).regex(/^[A-Za-z0-9._-]+$/),
 });
 const requestOrigin = z.object({ headers: z.object({ origin: z.string() }) });
+const academicOperator = z.discriminatedUnion('operation', [
+  z.strictObject({
+    operation: z.literal('pilot-academic-open'), limit: z.number().int().min(1).max(100),
+    minutes: z.number().int().min(1).max(180),
+  }),
+  z.strictObject({ operation: z.literal('pilot-academic-close') }),
+  z.strictObject({ operation: z.literal('pilot-academic-issue'), documentNumber: z.string().regex(/^\d{8}$/), consent: z.literal(true) }),
+]);
 
 export async function handler(event: unknown) {
   const input = pilotInvocation.safeParse(event);
   if (input.success) {
-    if (!pilot) return { error: 'PILOT_DISABLED' };
+    const active = pilotAcademic ?? pilot;
+    if (!active) return { error: 'PILOT_DISABLED' };
     try {
-      return { authorized: await pilot.sessionAuthorizes(input.data.session, input.data.documentNumber) };
+      return { authorized: await active.sessionAuthorizes(input.data.session, input.data.documentNumber) };
+    } catch {
+      return { error: 'ACADEMIC_UNAVAILABLE' };
+    }
+  }
+  const operator = academicOperator.safeParse(event);
+  if (operator.success) {
+    if (!pilotAcademic) return { error: 'PILOT_DISABLED' };
+    try {
+      const request = operator.data;
+      if (request.operation === 'pilot-academic-open') return { ok: await pilotAcademic.openWindow(request.limit, request.minutes) };
+      if (request.operation === 'pilot-academic-close') return { ok: await pilotAcademic.closeWindow() };
+      const accessCode = await pilotAcademic.issue(request.documentNumber, { allowWithoutQuota: true });
+      return accessCode ? { accessCode } : { error: 'ACADEMIC_DENIED' };
     } catch {
       return { error: 'ACADEMIC_UNAVAILABLE' };
     }

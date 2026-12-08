@@ -28,11 +28,16 @@ import { Argon2Hasher } from '../../src/modules/usuarios/infrastructure/argon2-h
 const caPath = process.env['DB_SSL_CA']
   ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..', process.env['DB_SSL_CA'])
   : undefined;
-const prisma = createPrismaClient(
-  process.env['DATABASE_URL'] ?? 'postgresql://sia:sia_local_dev@127.0.0.1:5433/sia',
-  2,
-  caPath,
-);
+const databaseUrl = process.env['DATABASE_URL'] ?? 'postgresql://sia:sia_local_dev@127.0.0.1:5433/sia';
+const database = new URL(databaseUrl);
+const pilot = process.argv.includes('--pilot');
+if (pilot !== (database.pathname === '/sia_unsch_piloto')) {
+  throw new Error('La semilla del piloto exige --pilot y la base sia_unsch_piloto.');
+}
+if (pilot && database.hostname.endsWith('.rds.amazonaws.com') && !caPath) {
+  throw new Error('La semilla remota del piloto requiere TLS verificado.');
+}
+const prisma = createPrismaClient(databaseUrl, 2, caPath);
 const publicDocsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../frontend/public/docs');
 
 function verifyVacancyMatrix(): void {
@@ -120,7 +125,8 @@ async function seedCall() {
   verifyVacancyMatrix();
   await prisma.admissionCall.deleteMany({ where: { code: c27.call.code } });
   const call = await prisma.admissionCall.create({
-    data: { ...c27.call, status: 'PUBLISHED', publishedAt: new Date(c27.call.publishedAt) },
+    data: { ...c27.call, ...(pilot && { name: 'Piloto académico de inscripción 2027-I' }),
+      status: 'PUBLISHED', publishedAt: new Date(c27.call.publishedAt) },
   });
 
   await prisma.scheduleStage.createMany({
@@ -254,8 +260,10 @@ async function seedContent() {
   }
   await prisma.heroSlide.deleteMany();
   await prisma.heroSlide.createMany({ data: content.heroSlides });
-  await prisma.authorityMessage.deleteMany();
-  await prisma.authorityMessage.createMany({ data: content.authorityMessages });
+  if (!pilot) {
+    await prisma.authorityMessage.deleteMany();
+    await prisma.authorityMessage.createMany({ data: content.authorityMessages });
+  }
   for (const f of content.featureFlags) {
     await prisma.featureFlag.upsert({ where: { key: f.key }, update: f, create: f });
   }
@@ -297,13 +305,15 @@ async function seedExams(callCode: string) {
 }
 
 async function seedIdentity() {
-  const doc = identity.consentDocument;
-  const textHash = createHash('sha256').update(doc.textMd).digest('hex');
-  await prisma.consentDocument.upsert({
-    where: { version: doc.version },
-    update: { textMd: doc.textMd, textHash },
-    create: { version: doc.version, textMd: doc.textMd, textHash, publishedAt: new Date(doc.publishedAt) },
-  });
+  if (!pilot) {
+    const doc = identity.consentDocument;
+    const textHash = createHash('sha256').update(doc.textMd).digest('hex');
+    await prisma.consentDocument.upsert({
+      where: { version: doc.version },
+      update: { textMd: doc.textMd, textHash },
+      create: { version: doc.version, textMd: doc.textMd, textHash, publishedAt: new Date(doc.publishedAt) },
+    });
+  }
   for (const code of identity.permissions) {
     await prisma.permission.upsert({ where: { code }, update: {}, create: { code } });
   }
@@ -322,6 +332,7 @@ async function seedIdentity() {
       });
     }
   }
+  if (pilot) return;
   await prisma.disqualifiedPerson.deleteMany({ where: { resolution: { startsWith: 'PRUEBA-' } } });
   await prisma.disqualifiedPerson.createMany({
     data: identity.disqualifiedPersons.map((d) => ({
@@ -350,6 +361,7 @@ async function seedStaff() {
     const perms = await prisma.permission.findMany({ where: { code: { in: r.permissions } } });
     await prisma.rolePermission.createMany({ data: perms.map((p) => ({ roleId: role.id, permissionId: p.id })) });
   }
+  if (pilot) return;
   const email = process.env['ADMIN_EMAIL'] ?? 'admin@sia-unsch.local';
   if (await prisma.user.findUnique({ where: { email } })) return;
   const password = temporaryPassword();
@@ -379,6 +391,13 @@ async function seedKnowledge() {
 }
 
 async function main() {
+  if (pilot) {
+    const [connection] = await prisma.$queryRaw<Array<{ database: string }>>`SELECT current_database() AS database`;
+    if (connection?.database !== 'sia_unsch_piloto' || await prisma.application.count() !== 0 ||
+      await prisma.user.count() !== 0 || await prisma.consentDocument.count() !== 0) {
+      throw new Error('La semilla del piloto solo se ejecuta en el destino aislado antes de abrir inscripciones.');
+    }
+  }
   await seedCatalog();
   const call = await seedCall();
   await seedContent();

@@ -3,13 +3,13 @@ import { ArnFormat, CfnOutput, CfnParameter, Duration, Fn, Stack, Tags, type Sta
 import { CfnSecurityGroup, CfnVPCEndpoint } from 'aws-cdk-lib/aws-ec2';
 import { Rule, RuleTargetInput, Schedule } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';
-import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
+import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { Architecture, Code, Function, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { Queue, QueueEncryption, RedrivePermission } from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
-import { connectLambda, lambdaEnvironment, pilotQueues, type LambdaRuntimeConfig } from './lambda-runtime.js';
+import { connectLambda, lambdaEnvironment, pilotQueues, pilotRuntimeRoles, type LambdaRuntimeConfig } from './lambda-runtime.js';
 
 export interface WorkerStackProps extends StackProps, LambdaRuntimeConfig {
   readonly environmentName: string;
@@ -67,6 +67,10 @@ export class WorkerStack extends Stack {
     const frontendOrigin = dedicated
       ? new CfnParameter(this, 'WorkerFrontendOrigin', { type: 'String', allowedPattern: 'https://[A-Za-z0-9.-]+' })
       : undefined;
+    const pilotRole = pilot ? new Role(this, 'PilotWorkerRuntime', {
+      roleName: pilotRuntimeRoles.worker,
+      assumedBy: new ServicePrincipal('lambda.amazonaws.com'),
+    }) : undefined;
 
     this.worker = new Function(this, 'EventsWorker', {
       runtime: Runtime.NODEJS_22_X,
@@ -77,6 +81,7 @@ export class WorkerStack extends Stack {
       timeout: Duration.seconds(30),
       memorySize: 1024,
       reservedConcurrentExecutions: 2,
+      ...(pilotRole && { role: pilotRole }),
       ...(dedicated && { logGroup: new LogGroup(this, pilot ? 'PilotWorkerLogs' : 'DemoWorkerLogs', { retention: RetentionDays.ONE_WEEK }) }),
       environment: {
         ...environment,

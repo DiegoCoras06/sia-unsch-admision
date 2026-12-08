@@ -6,7 +6,7 @@ import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { Architecture, Code, Function, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import type { Construct } from 'constructs';
-import { connectLambda, identityPreviewFunctionName, lambdaEnvironment, type LambdaRuntimeConfig } from './lambda-runtime.js';
+import { connectLambda, identityPreviewFunctionName, lambdaEnvironment, pilotRuntimeRoles, type LambdaRuntimeConfig } from './lambda-runtime.js';
 import { addCulqiSandbox, type CulqiSandboxProps } from './culqi-sandbox.js';
 import { addSesSandbox } from './ses-sandbox.js';
 import { addOpenRouterDemo } from './openrouter-demo.js';
@@ -17,7 +17,14 @@ export interface ApiStackProps extends StackProps, LambdaRuntimeConfig {
   readonly publicAccess?: boolean;
   readonly demoWorkerEnabled?: boolean;
   readonly pilotCulqiSandbox?: boolean;
-  readonly identityPreview?: { assetPath: string; secretArn: string; documentsBucket: string; pilotOrigin?: string; pilotOidcConfig?: string };
+  readonly identityPreview?: {
+    assetPath: string;
+    secretArn: string;
+    documentsBucket: string;
+    pilotOrigin?: string;
+    pilotOidcConfig?: string;
+    pilotAcademic?: boolean;
+  };
   readonly culqiSandbox?: CulqiSandboxProps;
   readonly sesSandbox?: { assetPath: string; workerRoleArn: string };
   readonly openRouterDemo?: { assetPath: string; secretArn: string };
@@ -40,6 +47,10 @@ export class ApiStack extends Stack {
       description: 'Origen HTTPS del portal. Usa el dominio de CloudFront cuando esté disponible.',
     });
     const environment = lambdaEnvironment(this, props.environmentName, props);
+    const pilotRole = pilot ? new Role(this, 'PilotApiRuntime', {
+      roleName: pilotRuntimeRoles.api,
+      assumedBy: new ServicePrincipal('lambda.amazonaws.com'),
+    }) : undefined;
     const apiFunction = new Function(this, 'ApiFunction', {
       runtime: Runtime.NODEJS_22_X,
       architecture: Architecture.ARM_64,
@@ -48,8 +59,9 @@ export class ApiStack extends Stack {
       memorySize: 1024,
       timeout: Duration.seconds(28),
       reservedConcurrentExecutions: props.demoWorkerEnabled || pilot ? 3 : 5,
+      ...(pilotRole && { role: pilotRole }),
       logGroup: new LogGroup(this, 'ApiLogs', {
-        retention: props.environmentName === 'demo' ? RetentionDays.ONE_WEEK : RetentionDays.TWO_WEEKS,
+        retention: props.environmentName === 'demo' || pilot ? RetentionDays.ONE_WEEK : RetentionDays.TWO_WEEKS,
       }),
       environment: {
         ...environment,
@@ -141,7 +153,10 @@ export class ApiStack extends Stack {
     if (config.pilotOrigin && !/^https:\/\/[a-z0-9-]+\.cloudfront\.net$/.test(config.pilotOrigin)) {
       throw new Error('Configura exactamente el origen HTTPS de CloudFront del piloto.');
     }
-    if (config.pilotOidcConfig && !config.pilotOrigin) throw new Error('OIDC requiere el origen explícito del piloto.');
+    if ((config.pilotOidcConfig || config.pilotAcademic) && !config.pilotOrigin) {
+      throw new Error('La identidad del piloto requiere su origen HTTPS explícito.');
+    }
+    if (config.pilotOidcConfig && config.pilotAcademic) throw new Error('Selecciona un solo modo de identidad del piloto.');
     if (config.pilotOidcConfig) {
       const allowedFields = new Set([
         'issuer', 'authorizationUrl', 'tokenUrl', 'jwksUrl', 'clientId', 'requiredAcr', 'documentClaim', 'scope', 'quota',
@@ -185,6 +200,19 @@ export class ApiStack extends Stack {
         actions: ['s3:PutObject'], resources: [quota], conditions: { StringEquals: { 's3:if-none-match': '*' } },
       }));
     }
+    if (config.pilotAcademic) {
+      const prefix = `arn:${this.partition}:s3:::${config.documentsBucket}/sia-unsch-piloto/identity-access/`;
+      const window = `${prefix}academic-window.json`;
+      role.addToPolicy(new PolicyStatement({ actions: ['s3:GetObject'], resources: [window] }));
+      role.addToPolicy(new PolicyStatement({
+        actions: ['s3:PutObject'], resources: [window], conditions: { Null: { 's3:if-match': 'false' } },
+      }));
+      role.addToPolicy(new PolicyStatement({
+        actions: ['s3:PutObject'],
+        resources: [window, `${prefix}academic-access-*`, `${prefix}academic-query-*`],
+        conditions: { StringEquals: { 's3:if-none-match': '*' } },
+      }));
+    }
     const preview = new Function(this, 'IdentityPreviewFunction', {
       functionName: base,
       runtime: Runtime.NODEJS_22_X,
@@ -202,6 +230,7 @@ export class ApiStack extends Stack {
         IDENTITY_PREVIEW_SECRET_ARN: config.secretArn,
         ...(config.pilotOrigin && { IDENTITY_PILOT_ORIGIN: config.pilotOrigin }),
         ...(config.pilotOidcConfig && { IDENTITY_PILOT_OIDC_CONFIG: config.pilotOidcConfig }),
+        ...(config.pilotAcademic && { IDENTITY_PILOT_ACCESS_MODE: 'academic' }),
       },
     });
     api.addRoutes({

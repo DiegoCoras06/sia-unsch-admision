@@ -1,0 +1,57 @@
+{
+  "vpce-00a8c513a42b39e78": [
+    {
+      "Sid": "PilotApiInvokesIdentityAndTestPayment",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "lambda:InvokeFunction",
+      "Resource": [
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-IdentityPreview",
+        "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-CulqiSandbox"
+      ],
+      "Condition": {
+        "ArnEquals": {
+          "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-ApiRuntime"
+        }
+      }
+    }
+  ],
+  "vpce-0a93dc3113997912a": [
+    {
+      "Sid": "PilotWorkerPublishesOwnQueue",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "sqs:SendMessage",
+      "Resource": "arn:aws:sqs:us-east-2:601068118284:sia-unsch-piloto-events",
+      "Condition": {
+        "ArnEquals": {
+          "aws:PrincipalArn": "arn:aws:iam::601068118284:role/SiaUnsch-pilot-WorkerRuntime"
+        }
+      }
+    }
+  ],
+  "vpce-091ed8a6eec2f1aeb": [
+    {
+      "Sid": "PilotRuntimePrivateDocuments",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027/sia-unsch-piloto/*",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "601068118284"
+        },
+        "ArnEquals": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::601068118284:role/SiaUnsch-pilot-ApiRuntime",
+            "arn:aws:iam::601068118284:role/SiaUnsch-pilot-WorkerRuntime"
+          ]
+        }
+      }
+    }
+  ]
+}

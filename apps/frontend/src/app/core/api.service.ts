@@ -233,6 +233,11 @@ export class ApiService {
     this.http.post<ApiResponse<{ url: string }>>(`${API}/identity/preview`, { operation: 'pilot-start' })
       .pipe(map((r) => r.data.url));
 
+  pilotAcademicSession = (code?: string) =>
+    this.http.post<ApiResponse<{ active: boolean; method: 'academic' | 'oidc' }>>(`${API}/identity/preview`,
+      code ? { operation: 'pilot-academic-redeem', code } : { operation: 'academic-status' },
+    ).pipe(map((r) => r.data));
+
   completePilotIdentity = (code: string, state: string) =>
     this.http.post<ApiResponse<{ active: boolean }>>(`${API}/identity/preview`, {
       operation: 'pilot-finish', code, state,

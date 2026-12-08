@@ -2,6 +2,8 @@
 
 El piloto permite que el titular previamente autorizado use su propio DNI y guarde una inscripción académica. El portal vigente sigue siendo DEMO. Este documento acompaña el código y la infraestructura preparada para revisión. La apertura de un entorno con datos personales en AWS requiere aprobar la base lógica, la conectividad, los permisos y la retención.
 
+La [revisión de publicación](RELEASE-PREFLIGHT.md) documenta la base ya migrada en RDS, la variante temporal de acceso académico, los permisos acotados y la prueba prevista en AWS.
+
 ## Modos de ejecución
 
 | Modo | Identidad | Registro | Datos y pagos |

@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { AcademicIdentity, type AcademicWindow } from '../../../src/modules/usuarios/application/academic-identity.js';
 import { academicCredentials } from '../../../src/modules/usuarios/infrastructure/academic-credentials.js';
 import { academicIdentityHandler } from '../../../src/modules/usuarios/presentation/academic-identity-handler.js';
+import { pilotSelfServiceHandler } from '../../../src/modules/usuarios/presentation/pilot-self-service-handler.js';
 
 const origin = 'https://portal.example.invalid';
 const dni = '00000000';
@@ -107,6 +108,28 @@ describe('Acceso académico con presupuesto compartido', () => {
     expect(await pilot.lookup(session, other)).toBe('LIMIT');
     expect(await pilot.sessionAuthorizes(session, other)).toBe(true);
     expect(lookup).toHaveBeenCalledTimes(1);
+  });
+
+  it('canjea un código del piloto una sola vez y mantiene el DNI acreditado al guardar', async () => {
+    const { academic, lookup } = fixture();
+    const handler = pilotSelfServiceHandler({ method: 'academic', identity: academic }, origin);
+    await academic.openWindow(2, 60);
+    const code = (await academic.issue(dni))!;
+    expect(await handler(gateway({ operation: 'pilot-academic-issue', documentNumber: dni, consent: true })))
+      .toMatchObject({ statusCode: 403 });
+    const input = gateway({ operation: 'pilot-academic-redeem', code });
+    const result = await handler(input);
+    expect(result.statusCode).toBe(200);
+    expect(result.cookies?.[0]).toContain('Path=/api/v1;');
+    const cookie = result.cookies![0]!.split(';')[0]!;
+    const session = cookie.slice(cookie.indexOf('=') + 1);
+    expect(await handler(input)).toMatchObject({ statusCode: 403 });
+    expect(await handler(gateway({ operation: 'academic-lookup', documentNumber: other }, [cookie])))
+      .toMatchObject({ statusCode: 403 });
+    expect(lookup).not.toHaveBeenCalled();
+    await expect(academic.sessionAuthorizes(session, dni)).resolves.toBe(true);
+    expect(await handler(gateway({ operation: 'academic-lookup', documentNumber: dni }, [cookie])))
+      .toMatchObject({ statusCode: 200 });
   });
 
   it('conserva dos consultas por titular y deja vencer o cerrar la ventana sin guardar datos', async () => {

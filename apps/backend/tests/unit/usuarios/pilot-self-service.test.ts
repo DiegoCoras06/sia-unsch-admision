@@ -66,7 +66,7 @@ describe('Titularidad autónoma del piloto', () => {
     expect(exchange).not.toHaveBeenCalled();
     wrongNonce();
     expect(await service.finish(input)).toBeNull();
-    const response = await pilotSelfServiceHandler(service, origin)({
+    const response = await pilotSelfServiceHandler({ method: 'oidc', identity: service }, origin)({
       rawPath: '/api/v1/identity/preview', headers: { origin }, requestContext: { http: { method: 'POST' } },
       body: JSON.stringify({ operation: 'academic-redeem', code: 'codigo-manual-no-admitido-en-piloto' }),
     });

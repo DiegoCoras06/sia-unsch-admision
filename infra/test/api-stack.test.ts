@@ -136,6 +136,7 @@ it('prepara la API del piloto con secretos dedicados y reutiliza las funciones e
   template.resourceCountIs('AWS::RDS::DBInstance', 0);
   template.resourceCountIs('AWS::SecretsManager::Secret', 0);
   template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'POST /api/v1/identity/preview' });
+  template.hasResourceProperties('AWS::IAM::Role', { RoleName: 'SiaUnsch-pilot-ApiRuntime' });
   template.hasResourceProperties('AWS::Lambda::Function', {
     ReservedConcurrentExecutions: 3,
     Environment: { Variables: { APP_ENV: 'pilot', S3_KEY_PREFIX: 'sia-unsch-piloto', PAYMENTS_PROVIDER: 'culqi-sandbox' } },
@@ -145,6 +146,29 @@ it('prepara la API del piloto con secretos dedicados y reutiliza las funciones e
   assert.match(config, /SiaUnsch-demo-Api-IdentityPreview/);
   assert.match(config, /aws:SourceVpce/);
   assert.doesNotMatch(config, /sia-unsch-demo-events/);
+});
+
+it('habilita el acceso temporal del piloto con escritura condicional sobre su prefijo privado', () => {
+  const template = Template.fromStack(new ApiStack(new App(), 'IdentityForPilot', {
+    env: { account: '123456789012', region: 'us-east-2' },
+    environmentName: 'demo', apiAssetPath: artifact, publicAccess: true,
+    identityPreview: {
+      assetPath: artifact,
+      secretArn: 'arn:aws:secretsmanager:us-east-2:123456789012:secret:sia-unsch/demo/apiperu-preview-ABCDEF',
+      documentsBucket: 'documentos-demo-test',
+      pilotOrigin: 'https://pilot-test.cloudfront.net',
+      pilotAcademic: true,
+    },
+  }));
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: 'SiaUnsch-demo-Api-IdentityPreview',
+    Environment: { Variables: { IDENTITY_PILOT_ACCESS_MODE: 'academic', IDENTITY_PILOT_ORIGIN: 'https://pilot-test.cloudfront.net' } },
+  });
+  const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
+  assert.match(policies, /sia-unsch-piloto\/identity-access\/academic-window\.json/);
+  assert.match(policies, /sia-unsch-demo\/identity-tickets\/academic-window\.json/);
+  assert.match(policies, /s3:if-match/);
+  assert.match(policies, /s3:if-none-match/);
 });
 
 it('reutiliza el endpoint de Culqi para SES y OpenRouter con permisos independientes', () => {

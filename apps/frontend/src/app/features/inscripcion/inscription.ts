@@ -250,6 +250,7 @@ export class InscriptionPage {
   protected readonly academicIdentity = computed(() => this.previewRequested || this.pilotIdentity());
   protected readonly academicAccess = signal<'checking' | 'required' | 'active'>('checking');
   protected readonly academicError = signal<string | null>(null);
+  protected readonly pilotVerifiesWithCode = signal(false);
   protected readonly identityLookupError = signal<string | null>(null);
   protected readonly identityFullName = signal<string | null>(null);
   protected readonly identityCheckDigit = signal<string | null>(null);
@@ -566,6 +567,16 @@ export class InscriptionPage {
   protected checkAcademicSession(code?: string): void {
     this.academicAccess.set('checking');
     this.academicError.set(null);
+    if (this.pilotIdentity()) {
+      this.api.pilotAcademicSession(code?.trim()).subscribe({
+        next: ({ active, method }) => {
+          this.pilotVerifiesWithCode.set(method === 'academic');
+          this.academicAccess.set(active ? 'active' : 'required');
+        },
+        error: (error) => this.resetPilotAccess(apiErrorMessage(error)),
+      });
+      return;
+    }
     this.api.academicSession(code?.trim()).subscribe({
       next: (active) => this.academicAccess.set(active ? 'active' : 'required'),
       error: (error) => {

@@ -15,6 +15,7 @@ export const pilotQueues = {
   deadLetter: 'sia-unsch-piloto-events-dlq',
 } as const;
 export const identityPreviewFunctionName = 'SiaUnsch-demo-Api-IdentityPreview';
+export const pilotRuntimeRoles = { api: 'SiaUnsch-pilot-ApiRuntime', worker: 'SiaUnsch-pilot-WorkerRuntime' } as const;
 
 export function lambdaEnvironment(stack: Stack, name: string, config: LambdaRuntimeConfig) {
   const bucketName = new CfnParameter(stack, 'DocumentsBucketName', {

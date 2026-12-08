@@ -40,6 +40,7 @@ describe('WorkerStack SQS', () => {
       documentsKeyPrefix: 'sia-unsch-piloto',
     }));
     template.resourceCountIs('AWS::EC2::VPCEndpoint', 0);
+    template.hasResourceProperties('AWS::IAM::Role', { RoleName: 'SiaUnsch-pilot-WorkerRuntime' });
     template.resourceCountIs('AWS::SQS::Queue', 2);
     template.hasResourceProperties('AWS::SQS::Queue', { QueueName: 'sia-unsch-piloto-events', VisibilityTimeout: 180 });
     template.hasResourceProperties('AWS::SQS::Queue', { QueueName: 'sia-unsch-piloto-events-dlq' });

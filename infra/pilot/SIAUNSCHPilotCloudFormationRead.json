@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InspectOnlyPilotStacks",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:GetTemplate",
+        "cloudformation:ListStackResources"
+      ],
+      "Resource": [
+        "arn:aws:cloudformation:us-east-2:601068118284:stack/SiaUnsch-pilot-Api/*",
+        "arn:aws:cloudformation:us-east-2:601068118284:stack/SiaUnsch-pilot-Web/*",
+        "arn:aws:cloudformation:us-east-2:601068118284:stack/SiaUnsch-pilot-Worker/*"
+      ]
+    }
+  ]
+}

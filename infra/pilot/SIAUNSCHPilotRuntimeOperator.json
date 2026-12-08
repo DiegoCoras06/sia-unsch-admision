@@ -1,0 +1,22 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DescribeOnlyPilotRuntimeSecret",
+      "Effect": "Allow",
+      "Action": "secretsmanager:DescribeSecret",
+      "Resource": "arn:aws:secretsmanager:us-east-2:601068118284:secret:sia-unsch/piloto/runtime-??????"
+    },
+    {
+      "Sid": "CreateOnlyPilotRuntimeSecret",
+      "Effect": "Allow",
+      "Action": "secretsmanager:CreateSecret",
+      "Resource": "arn:aws:secretsmanager:us-east-2:601068118284:secret:sia-unsch/piloto/runtime-??????",
+      "Condition": {
+        "StringEquals": {
+          "secretsmanager:Name": "sia-unsch/piloto/runtime"
+        }
+      }
+    }
+  ]
+}
