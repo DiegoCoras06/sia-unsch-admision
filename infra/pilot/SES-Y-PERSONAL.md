@@ -16,9 +16,9 @@ Al publicar el aviso de privacidad y abrir la convocatoria, el titular acreditad
 
 El 8 de diciembre de 2026 se verificó `SIAUNSCHRuntimeBoundary` v11, `SIAUNSCHPilotRuntimeBoundary` v2 y el permiso de operación temporal. Se añadió únicamente `PilotWorkerInvokesOnlySharedSes` al endpoint y se conservaron sus reglas anteriores. La Lambda compartida de SES y el Worker del PILOTO terminaron en `UPDATE_COMPLETE`. Se verificaron la plantilla y el identificador de la API principal de DEMO, además de las plantillas intactas de Web y Worker de DEMO y de Api y Web del PILOTO.
 
-Una prueba controlada recorrió PostgreSQL, Transactional Outbox, SQS, Worker y SES. Se procesó en un intento. CloudWatch registró una aceptación de SES, y PostgreSQL registró un correo enviado y la redacción del código. El evento queda identificado por la correlación `pilot-ses-delivery-4373e6d`. Esta prueba no creó una cuenta, no consultó un DNI ni generó una orden de pago. La confirmación de recepción en la bandeja corresponde al titular. El aviso pendiente de publicación sigue siendo necesario para probar la activación de una cuenta real desde Angular.
+Una prueba controlada recorrió PostgreSQL, Transactional Outbox, SQS, Worker y SES. Se procesó en un intento. CloudWatch registró una aceptación de SES, y PostgreSQL registró un correo enviado y la redacción del código. El evento queda identificado por la correlación `pilot-ses-delivery-4373e6d`. El titular confirmó la recepción del mensaje en su bandeja el 8 de diciembre de 2026. Sigue pendiente la activación de una cuenta real desde Angular, que requiere publicar el aviso de privacidad y contar con la participación del titular.
 
-Ya se puede desadjuntar `SIAUNSCHPilotSharedNetworkOperator` de `SIAUNSCHDeploymentRole`. La Lambda y el Worker conservan sus permisos de ejecución propios y la regla que ya se aplica en el endpoint.
+Se verificó en IAM que `SIAUNSCHPilotSharedNetworkOperator` está desadjuntada de `SIAUNSCHDeploymentRole`. La Lambda y el Worker conservan sus permisos de ejecución y la regla vigente en el endpoint. La [matriz de validación del PILOTO](MATRIZ-VALIDACION-2026-12-08.md) registra las comprobaciones funcionales posteriores.
 
 ## Personal de pruebas
 

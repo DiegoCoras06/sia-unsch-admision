@@ -1,0 +1,45 @@
+# Validación funcional del PILOTO en AWS
+
+**8 de diciembre de 2026, hora de Lima.** Se usaron registros ficticios en `sia_unsch_piloto`, con conexión PostgreSQL por TLS verificado. El calendario vigente y el aviso de privacidad conservaron su estado. Edge abrió los portales, reprodujo los recorridos públicos y ejecutó el checkout sandbox. El panel se probó mediante la API publicada con sesiones de los roles correspondientes. [PILOTO](https://d2253et4imncjo.cloudfront.net/) · [DEMO](https://d1rbkzu153dwg3.cloudfront.net/) · [Swagger del PILOTO](https://d2253et4imncjo.cloudfront.net/api/docs/)
+
+## Doce módulos
+
+| Módulo | Evidencia en AWS | Pendiente |
+| --- | --- | --- |
+| Convocatorias | `ADMISION` consultó la convocatoria `2027-I` con HTTP 200. Angular cargó las opciones de inscripción con las reglas del PILOTO. | La apertura pública se coordina con la publicación del aviso. |
+| Configuración | Inicio y formulario original renderizaron en Edge. Los comunicados del panel respondieron HTTP 200. | Publicar el aviso cuando se disponga del contacto del responsable. |
+| Inscripciones | Angular recuperó una inscripción ordinaria ficticia preparada en PostgreSQL. Tras el pago sandbox quedó `APTA`. La constancia y la ficha devolvieron PDF válidos y Edge descargó la ficha desde Angular. La pantalla de reinscripción validó un EXO ficticio con resultado publicado y mostró `eligible=false` porque la etapa está cerrada. | Autocompletado de ApiPeru.dev y alta pública con un titular acreditado. Reinscripción exitosa en una etapa vigente. |
+| Pagos | Angular abrió Culqi con llave de prueba. Un cargo de prueba quedó `RECHAZADO` y otro `AUTORIZADO` por S/ 300,00 simulados. PostgreSQL confirmó una orden `PAGADA`, un intento de cada tipo y una única referencia `chr_test_` aprobada. El reenvío devolvió HTTP 409. | — |
+| Usuarios | Nueve roles ficticios completaron cambio obligatorio de contraseña, alta TOTP, emisión de códigos de recuperación y consulta de `/admin/me`. | Activación de una cuenta de postulante desde Angular, desde la creación hasta el canje del código de SES. |
+| Seguridad | Ocho roles recibieron HTTP 403 al solicitar un recurso ajeno. Una solicitud anónima obtuvo HTTP 401. La cuenta `ADMIN` recibió HTTP 400 con un código MFA mal formado y HTTP 401 con código incorrecto y con el reenvío de un código válido ya utilizado. La auditoría recuperó el evento `exam.created` de la sesión de prueba. | — |
+| Expedientes | Un EXO ficticio pasó de `BORRADOR` a `EN_REVISION`. Se descargaron y revisaron cinco PDF privados de S3. El dictamen dejó el expediente `AUTORIZADO`. Outbox, SQS y Worker movieron la inscripción a `PENDIENTE_PAGO`. | — |
+| Exámenes | El coordinador creó sede, aula y examen ficticios. Distribuyó al único candidato apto de la prueba y confirmó la publicación. Angular devolvió `ASSIGNED`. El responsable de aula registró `PRESENTE`, la repetición devolvió `already=true` y se cerró la asistencia. | — |
+| Resultados | El operador importó una calificación ficticia, procesó el lote y lo envió a aprobación. Su intento de aprobar recibió HTTP 403. `ADMISION` aprobó y Angular mostró el resultado `PUBLISHED` con el documento y código ficticios. | — |
+| Notificaciones | El panel respondió HTTP 200. `PagoConfirmado`, `ExpedienteEnviado` y `ExpedienteDictaminado` quedaron encolados y procesados en un intento, sin errores ni paso por DLQ. El titular confirmó la recepción del envío de prueba de SES. | Canje del código desde **Mi cuenta**. La validación de entrega se realizó con un evento controlado. |
+| Asistente | El PILOTO respondió HTTP 200 en modo `basico`. En Angular del DEMO, una pregunta ficticia obtuvo HTTP 200 en modo `ia` y una fuente. | — |
+| Reportes | Ocho descargas HTTP 200 de inscripciones, pagos, expedientes y asistencia. Se comprobaron las firmas de los cuatro PDF y cuatro contenedores XLSX. | — |
+
+## Nueve roles de personal
+
+| Rol | Acceso autorizado, HTTP 200 | Acceso rechazado |
+| --- | --- | --- |
+| `ADMIN` | Usuarios | Auditoría sin sesión, HTTP 401 |
+| `ADMISION` | Convocatorias | Usuarios, HTTP 403 |
+| `TESORERIA` | Pagos | Usuarios, HTTP 403 |
+| `EVALUADOR` | Expedientes | Pagos, HTTP 403 |
+| `COORDINADOR_EXAMEN` | Exámenes | Usuarios, HTTP 403 |
+| `RESPONSABLE_AULA` | Asistencia | Configuración de exámenes, HTTP 403 |
+| `OPERADOR_RESULTADOS` | Resultados | Usuarios y aprobación de resultados, HTTP 403 |
+| `SOPORTE` | Casos de atención | Pagos, HTTP 403 |
+| `AUDITOR` | Auditoría | Usuarios, HTTP 403 |
+
+Las cuentas de validación fueron adicionales a las del operador. Al terminar cada ejecución se desactivaron sus cuentas y se revocaron sus sesiones. La evidencia confirma el alta TOTP y la primera autenticación de los nueve roles. Los códigos de recuperación se emitieron y se descartaron durante la prueba.
+
+## Verificaciones de despliegue
+
+- El PILOTO y el DEMO devolvieron `ready` con `database: ok`. Edge renderizó el inicio y el formulario de ambos entornos. Las opciones de inscripción confirmaron la acreditación obligatoria del PILOTO y el proveedor simulado del DEMO.
+- En Swagger del PILOTO se comprobó HTTP 200 para JavaScript y CSS con sus tipos MIME correctos. Edge desplegó el grupo de operaciones y mostró 14 operaciones en el grupo expandido.
+- IAM confirmó que `SIAUNSCHPilotSharedNetworkOperator` ya está desadjuntada. Se verificó el límite `SIAUNSCHRuntimeBoundary` vigente y el permiso acotado del Worker en `SIAUNSCHPilotRuntimeBoundary`. [Evidencia del envío de SES](SES-Y-PERSONAL.md)
+- El checkout y las descargas se validaron con una inscripción sembrada para la prueba. El primer intento de descarga reveló que el registro de prueba necesitaba el campo `legalNote` y una imagen de prueba en S3. Al completar esos datos, ambos documentos devolvieron HTTP 200 y la descarga desde Angular se completó.
+- El examen `QA-1208-EXO`, el aula `QA-1208` y los tres casos ficticios `29960446`, `29960447` y `29960448` quedan identificados para limpieza selectiva. Antes de una convocatoria con participantes reales, retirar los registros de prueba mediante el procedimiento aprobado para el PILOTO. El examen ficticio ocupa la modalidad EXO de `2027-I`. [Procedimiento del PILOTO](README.md)
+- La integración continua del código de activación y personal aprobó la revisión `4373e6d`. Las comprobaciones de esta matriz se hicieron sobre el entorno desplegado en AWS. [GitHub Actions](https://github.com/DiegoCoras06/sia-unsch-admision/actions/runs/48108729390)
