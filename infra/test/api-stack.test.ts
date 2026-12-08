@@ -89,6 +89,17 @@ it('habilita la vista previa solamente al configurarla, en la misma HTTP API y f
   assert.match(policies, /secretsmanager:GetSecretValue/);
   assert.match(policies, /sia-unsch-demo\/identity-tickets\/\*/);
   assert.match(policies, /s3:if-none-match/);
+  const window = Match.objectLike({
+    'Fn::Join': Match.arrayWith([Match.arrayWith([
+      ':s3:::documentos-demo-test/sia-unsch-demo/identity-tickets/academic-window.json',
+    ])]),
+  });
+  template.hasResourceProperties('AWS::IAM::Policy', {
+    PolicyDocument: { Statement: Match.arrayWith([
+      Match.objectLike({ Action: 's3:GetObject', Resource: window }),
+      Match.objectLike({ Action: 's3:PutObject', Resource: window, Condition: { Null: { 's3:if-match': 'false' } } }),
+    ]) },
+  });
 });
 
 it('configura Culqi en un endpoint privado de una zona y preserva la Lambda principal', () => {

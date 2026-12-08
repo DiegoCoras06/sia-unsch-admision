@@ -71,6 +71,19 @@ El operador abre una sola ventana desde PowerShell con el perfil `sia-unsch-depl
 - CDK aprobó 16 pruebas de infraestructura. La síntesis y la comparación por plantilla se realizaron con el perfil de despliegue sobre Api y Web.
 - Angular se comprobó en Edge con respuestas locales de prueba en tres escenarios. Se verificaron el autocompletado sintético, la consulta con consentimiento y la captura manual tras un fallo.
 
+## Sesión académica en AWS del 7 de diciembre de 2026
+
+CloudFormation finalizó `UPDATE_COMPLETE` en Api y Web. La comparación posterior al despliegue confirmó que el código y la configuración de la Lambda principal seguían iguales. El endpoint de disponibilidad informó `ready` y `database: ok`. OpenAPI devolvió la especificación `3.1.0`.
+
+| Comprobación | Resultado observado |
+| --- | --- |
+| Titular autorizado en Edge | Tras canjear el código y recargar, introdujo su DNI en el formulario original. La consulta automática respondió `HTTP 200` con `found: true` y `simulated: false`. Angular completó los tres campos de nombres y apellidos. |
+| Privacidad en el formulario | Sin casilla adicional ni campo de código dentro del formulario. La comprobación del navegador confirmó que el DNI quedó fuera de `localStorage` y `sessionStorage`. El flujo de vista previa impide enviar la inscripción y la Lambda de identidad carece de acceso a PostgreSQL. |
+| Sesión y límites de acceso | La recarga conservó la cookie `HttpOnly`, `Secure` y `SameSite=Strict`. Sin sesión, al reutilizar el código y al consultar otro DNI, el servidor devolvió `403`. |
+| Consulta sintética y captura manual | Ambas se comprobaron en Edge. Las pruebas de acceso y catálogo no consumieron consultas en ApiPeruDev. |
+
+La prueba real se hizo con el titular presente y con una ventana de 60 minutos y un cupo inicial de 100 confirmado por el operador. La evidencia conserva estados y comprobaciones, sin capturas ni valores de identidad.
+
 ## Evidencia en AWS del 6 de diciembre de 2026
 
 - La consulta autorizada de prevalidación desde PowerShell confirmó el token ante ApiPeruDev. El secreto dedicado se creó en Ohio.
