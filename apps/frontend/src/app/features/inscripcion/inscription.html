@@ -28,8 +28,11 @@
           <p class="head__kicker"><span aria-hidden="true"></span>Proceso de admisión UNSCH</p>
           <h1>Inscripción 2027-I</h1>
           <p class="lead">
-            Escribe tus datos como aparecen en tu documento. Si usas DNI, completaremos tus nombres
-            automáticamente. Puedes inscribirte sin crear una cuenta.
+            @if (identityPreview()) {
+              Esta vista previa te permite consultar tu DNI con ApiPeruDev para la demostración.
+            } @else {
+              Escribe tus datos como aparecen en tu documento. Puedes inscribirte sin crear una cuenta.
+            }
           </p>
           <nav class="head__links" aria-label="Ayuda para completar la inscripción">
             <a routerLink="/pasos" class="link-arrow">Ver los pasos de inscripción</a>
@@ -174,8 +177,13 @@
                 <fieldset class="sub" aria-describedby="sub-id-hint">
                   <legend class="sub__title">Identidad</legend>
                   <p id="sub-id-hint" class="sub__hint">
-                    Tal como figura en tu documento. Con tu DNI completamos tus nombres desde
-                    RENIEC.
+                    @if (identityPreview()) {
+                      Escribe tu DNI, marca el consentimiento y selecciona «Consultar DNI autorizado».
+                    } @else if (options()?.identitySimulated) {
+                      En esta demo, usa un DNI de prueba para autocompletar tus nombres y apellidos.
+                    } @else {
+                      Escribe tus nombres y apellidos tal como aparecen en tu documento.
+                    }
                   </p>
 
                   <div class="row">
@@ -213,7 +221,7 @@
                         autocomplete="off"
                         [placeholder]="
                           form.controls.documentType.value === 'DNI'
-                            ? 'Ingresa tu DNI para buscar'
+                            ? 'Número de DNI'
                             : 'Número de carné'
                         "
                         [attr.aria-invalid]="!!err('documentNumber')"
@@ -239,10 +247,11 @@
                             >
                           }
                           @case ('manual') {
-                            <span
-                              >No encontramos el documento en el registro: escribe tus apellidos y
-                              nombres tal como figuran en tu documento.</span
-                            >
+                            @if (options()?.identitySimulated && !identityPreview()) {
+                              <span>Elige un DNI de prueba para autocompletar o escribe los datos manualmente.</span>
+                            } @else {
+                              <span>Escribe tus apellidos y nombres tal como figuran en tu documento.</span>
+                            }
                           }
                           @case ('registered') {
                             <span class="bad"
@@ -1115,7 +1124,7 @@
           <details class="demo">
             <summary>DNI de prueba (verificación simulada)</summary>
             <p>
-              Esta versión académica no consulta a RENIEC. Toca uno para probar el autocompletado:
+              Elige un DNI de prueba para completar los nombres y apellidos automáticamente.
             </p>
             <div class="demo__list">
               @for (d of demoDnis; track d) {
