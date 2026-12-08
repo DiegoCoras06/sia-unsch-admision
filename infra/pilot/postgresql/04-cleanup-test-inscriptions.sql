@@ -54,7 +54,10 @@ JOIN cleanup_apps t ON t.applicant_code = a.applicant_code
   AND t.document_type = a.document_type::text AND t.document_number = a.document_number
 WHERE u.type = 'APPLICANT' AND u.created_at >= timestamptz '2026-12-08 00:00:00-05'
   AND NOT EXISTS (SELECT 1 FROM usuarios.staff_profiles s WHERE s.user_id = u.id)
-  AND NOT EXISTS (SELECT 1 FROM seguridad.user_roles r WHERE r.user_id = u.id);
+  AND NOT EXISTS (
+    SELECT 1 FROM seguridad.user_roles ur JOIN seguridad.roles r ON r.id = ur.role_id
+    WHERE ur.user_id = u.id AND r.code <> 'APPLICANT'
+  );
 
 CREATE TEMP TABLE cleanup_payments ON COMMIT DROP AS
 SELECT p.id, p.order_id, p.transaction_id, p.status, p.reference_number
@@ -113,6 +116,7 @@ SELECT 'sia-unsch-piloto/' || key AS s3_key FROM cleanup_files ORDER BY key;
   DELETE FROM pagos.payment_attempts WHERE id IN (SELECT id FROM cleanup_payments);
   DELETE FROM pagos.payment_orders WHERE applicant_code IN (SELECT applicant_code FROM cleanup_apps);
   DELETE FROM seguridad.sessions WHERE user_id IN (SELECT id FROM cleanup_users);
+  DELETE FROM seguridad.user_roles WHERE user_id IN (SELECT id FROM cleanup_users);
   DELETE FROM usuarios.users WHERE id IN (SELECT id FROM cleanup_users);
   DELETE FROM resultados.exam_results WHERE applicant_code IN (SELECT applicant_code FROM cleanup_apps);
   DELETE FROM resultados.admissions WHERE applicant_code IN (SELECT applicant_code FROM cleanup_apps);
