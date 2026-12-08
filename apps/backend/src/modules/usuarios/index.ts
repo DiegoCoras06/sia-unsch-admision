@@ -6,6 +6,7 @@ import type { Db } from '../../shared/db/prisma.js';
 import type { EmailSender } from '../../shared/email/email-sender.js';
 import type { Outbox } from '../../shared/events/outbox.js';
 import type { RateLimiter } from '../../shared/rate-limit/rate-limiter.js';
+import type { PilotAccess } from '../../shared/security/pilot-access.js';
 import {
   SecretBox,
   totpService,
@@ -28,6 +29,7 @@ import { ApiPeruIdentityProvider } from './infrastructure/apiperu-identity-provi
 
 export type { IdentityProvider, IdentityLookupResult } from './domain/ports.js';
 export { isMinor, applicantCodeFromSequence } from './domain/account-rules.js';
+export { pilotIdentityAccess } from './infrastructure/pilot-identity-lambda.js';
 
 /** Elige el adaptador de identidad según la configuración (ADR-007). */
 export function createIdentityProvider(
@@ -54,6 +56,7 @@ export function createUsuariosModule(deps: {
   cookieSecure: boolean;
   identityProvider?: IdentityProvider;
   syntheticOnly?: boolean;
+  pilotAccess?: PilotAccess;
   /** Panel (ADR-018): permiso por ruta y clave para cifrar el secreto TOTP. */
   guard: (permission: Permission) => RequestHandler;
   staffSecretKey: string;

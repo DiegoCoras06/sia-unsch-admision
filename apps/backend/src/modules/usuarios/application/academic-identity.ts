@@ -47,10 +47,10 @@ export class AcademicIdentity {
     return this.store.write({ ...current.window, endsAt: this.now() }, current.version);
   }
 
-  async issue(dni: string): Promise<string | null> {
+  async issue(dni: string, options?: { allowWithoutQuota: boolean }): Promise<string | null> {
     if (!/^\d{8}$/.test(dni) || SYNTHETIC_DNI_PATTERN.test(dni)) return null;
     const { window } = await this.store.read();
-    if (window.endsAt <= this.now() || window.remaining === 0) return null;
+    if (window.endsAt <= this.now() || (window.remaining === 0 && !options?.allowWithoutQuota)) return null;
     return this.credentials.seal('access', {
       id: randomUUID(), windowId: window.id, endsAt: window.endsAt,
       documentHash: await this.credentials.digest(dni),
@@ -65,6 +65,12 @@ export class AcademicIdentity {
 
   async sessionIsActive(token: string | undefined): Promise<boolean> {
     return Boolean(token && (await this.authorized('session', token)));
+  }
+
+  async sessionAuthorizes(token: string, dni: string): Promise<boolean> {
+    if (!/^\d{8}$/.test(dni) || SYNTHETIC_DNI_PATTERN.test(dni)) return false;
+    const session = await this.authorized('session', token);
+    return Boolean(session && session.documentHash === (await this.credentials.digest(dni)));
   }
 
   async lookup(token: string | undefined, dni: string): Promise<'DENIED' | 'LIMIT' | IdentityResultDto> {

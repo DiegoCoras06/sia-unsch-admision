@@ -9,6 +9,7 @@ import { academicIdentityHandler } from './modules/usuarios/presentation/academi
 
 const region = process.env['AWS_REGION'] ?? 'us-east-2';
 const origin = process.env['IDENTITY_PREVIEW_ORIGIN'] ?? '';
+const pilotOrigin = process.env['IDENTITY_PILOT_ORIGIN'];
 const bucket = process.env['IDENTITY_PREVIEW_BUCKET'];
 const owner = process.env['IDENTITY_BUCKET_OWNER'];
 const secretId = process.env['IDENTITY_PREVIEW_SECRET_ARN'];
@@ -64,4 +65,38 @@ const store = {
 
 const credentials = academicCredentials(async () => Buffer.from((await configuration()).invitationKey, 'hex'), origin);
 const provider = async () => new ApiPeruIdentityProvider((await configuration()).apiPeruToken, undefined, 4200);
-export const handler = academicIdentityHandler(new AcademicIdentity(store, credentials, (dni) => lookupPreviewIdentity(provider, dni)), origin);
+const identify = (dni: string) => lookupPreviewIdentity(provider, dni);
+const preview = academicIdentityHandler(new AcademicIdentity(store, credentials, identify), origin);
+
+const pilot = pilotOrigin && pilotOrigin !== origin && /^https:\/\/[a-z0-9.-]+$/i.test(pilotOrigin)
+  ? new AcademicIdentity(store, academicCredentials(async () => Buffer.from((await configuration()).invitationKey, 'hex'), pilotOrigin), identify)
+  : undefined;
+const pilotHttp = pilot && pilotOrigin ? academicIdentityHandler(pilot, pilotOrigin, '/api/v1') : undefined;
+const pilotInvocation = z.discriminatedUnion('operation', [
+  z.strictObject({ operation: z.literal('pilot-issue'), documentNumber: z.string().regex(/^\d{8}$/), consent: z.literal(true) }),
+  z.strictObject({
+    operation: z.literal('pilot-verify'),
+    documentNumber: z.string().regex(/^\d{8}$/),
+    session: z.string().min(32).max(1000).regex(/^[A-Za-z0-9._-]+$/),
+  }),
+]);
+const requestOrigin = z.object({ headers: z.object({ origin: z.string() }) });
+
+export async function handler(event: unknown) {
+  const input = pilotInvocation.safeParse(event);
+  if (input.success) {
+    if (!pilot) return { error: 'PILOT_DISABLED' };
+    try {
+      if (input.data.operation === 'pilot-verify') {
+        return { authorized: await pilot.sessionAuthorizes(input.data.session, input.data.documentNumber) };
+      }
+      const accessCode = await pilot.issue(input.data.documentNumber, { allowWithoutQuota: true });
+      return accessCode ? { accessCode } : { error: 'ACADEMIC_DENIED' };
+    } catch {
+      return { error: 'ACADEMIC_UNAVAILABLE' };
+    }
+  }
+  const browser = requestOrigin.safeParse(event);
+  if (pilotHttp && browser.success && browser.data.headers.origin === pilotOrigin) return pilotHttp(event);
+  return preview(event);
+}

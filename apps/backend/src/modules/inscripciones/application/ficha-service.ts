@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import QRCode from 'qrcode';
+import type { PilotAccess } from '../../../shared/security/pilot-access.js';
 import type { Clock } from '../../../shared/clock/clock.js';
 import type { PersistencePort } from '../../../shared/application/persistence-port.js';
 import { businessRule, notFound } from '../../../shared/http/errors.js';
@@ -57,6 +58,7 @@ export class FichaService {
       convocatorias: ConvocatoriasQueries;
       secret: string;
       frontendOrigin: string;
+      pilotAccess?: PilotAccess;
     },
   ) {}
 
@@ -89,7 +91,7 @@ export class FichaService {
       this.d.storage.get(row.photoKey),
     ]);
     const exam = call.stages.find((s) => s.kind === 'EXAM' && s.scope === row.modality);
-    const qr = await QRCode.toBuffer(this.verifyUrl(applicantCode), {
+    const qr = this.d.pilotAccess ? null : await QRCode.toBuffer(this.verifyUrl(applicantCode), {
       margin: 1,
       width: 300,
       errorCorrectionLevel: 'M',
@@ -102,7 +104,10 @@ export class FichaService {
       const L = 40;
       const R = W - 40;
 
-      const top = letterhead(doc, { title: 'Ficha de inscripción', subtitle: call.name });
+      const top = letterhead(doc, {
+        title: this.d.pilotAccess ? 'Ficha de inscripción de prueba' : 'Ficha de inscripción',
+        subtitle: this.d.pilotAccess ? 'Piloto académico · Sin validez institucional' : call.name,
+      });
 
       // Código de postulante y foto.
       doc.roundedRect(L, top, 132, 176, 6).fill(PAPER);
@@ -168,12 +173,14 @@ export class FichaService {
 
       // QR de verificación.
       const qrTop = top + 230;
-      doc.image(qr, R - 130, qrTop, { width: 130 });
-      doc
-        .fillColor(SOFT)
-        .font(REGULAR)
-        .fontSize(8)
-        .text('Escanea para verificar esta ficha', R - 140, qrTop + 134, { width: 150, align: 'center' });
+      if (qr) {
+        doc.image(qr, R - 130, qrTop, { width: 130 });
+        doc
+          .fillColor(SOFT)
+          .font(REGULAR)
+          .fontSize(8)
+          .text('Escanea para verificar esta ficha', R - 140, qrTop + 134, { width: 150, align: 'center' });
+      }
 
       // Indicaciones (Art. 26).
       y = Math.max(y, qrTop + 160) + 6;
@@ -214,7 +221,9 @@ export class FichaService {
       doc.text('Huella digital', R - 110, y + 74, { width: 90, align: 'center' });
 
       pageFooter(doc, [
-        `Emitida el ${this.d.clock.now().toLocaleString('es-PE', { timeZone: 'America/Lima' })} - Verificación: ${this.verifyUrl(applicantCode)}`,
+        this.d.pilotAccess
+          ? 'Ficha emitida en el piloto académico. Sin validez institucional.'
+          : `Emitida el ${this.d.clock.now().toLocaleString('es-PE', { timeZone: 'America/Lima' })} - Verificación: ${this.verifyUrl(applicantCode)}`,
         NOT_OFFICIAL,
       ]);
     });
@@ -222,6 +231,7 @@ export class FichaService {
 
   /** Historia 5, escenarios 2 y 3: verificación pública del QR, sin DNI completo. */
   async verify(token: string) {
+    if (this.d.pilotAccess) return { valid: false as const, reason: 'Las fichas del piloto no tienen validez institucional.' };
     const [code, sig] = token.split('.');
     const valid = Boolean(code && sig && /^\d{8}$/.test(code) && this.safeEqual(sig, this.sign(code)));
     if (!valid)

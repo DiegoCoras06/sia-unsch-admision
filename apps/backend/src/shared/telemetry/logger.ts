@@ -42,11 +42,14 @@ export const REDACTED_PATHS = [
   'res.headers["set-cookie"]',
 ];
 
-export function createLogger(level: string, pretty: boolean): Logger {
+export function createLogger(level: string, pretty: boolean, redactDiagnostics = false): Logger {
+  const paths = redactDiagnostics
+    ? [...REDACTED_PATHS, 'err', 'error', 'req', 'res', 'request', 'payload', 'to', 'subject']
+    : REDACTED_PATHS;
   return pino({
     level,
     base: { service: 'sia-api' },
-    redact: { paths: REDACTED_PATHS, censor: '[REDACTADO]' },
+    redact: { paths, censor: '[REDACTADO]' },
     ...(pretty
       ? {
           transport: {

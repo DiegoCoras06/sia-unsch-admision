@@ -13,9 +13,11 @@ const frontendAssetPath = path.resolve(import.meta.dirname, '../../apps/frontend
 const workerAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dist/worker');
 const apiAssetPath = path.resolve(import.meta.dirname, '../../apps/backend/dist/api');
 
-if (!['dev', 'demo'].includes(environmentName)) {
-  throw new Error('El contexto environment debe ser dev o demo (ADR-009).');
+if (!['dev', 'demo', 'pilot'].includes(environmentName)) {
+  throw new Error('El contexto environment debe ser dev, demo o pilot (ADR-009).');
 }
+const pilot = environmentName === 'pilot';
+if (pilot && region !== 'us-east-2') throw new Error('El piloto reutiliza la infraestructura existente en us-east-2.');
 if (!existsSync(path.join(frontendAssetPath, 'index.html'))) {
   throw new Error('Falta el build Angular. Ejecuta npm run build -w @sia/frontend antes de sintetizar CDK.');
 }
@@ -39,7 +41,7 @@ const stackConfig = {
   env,
   ...(boundaryName ? { permissionsBoundary: PermissionsBoundary.fromName(boundaryName) } : {}),
 };
-const configSource = String(app.node.tryGetContext('configSource') ?? 'ssm');
+const configSource = String(app.node.tryGetContext('configSource') ?? (pilot ? 'environment' : 'ssm'));
 if (configSource !== 'ssm' && configSource !== 'environment' && configSource !== 'lambda') {
   throw new Error('El contexto configSource debe ser ssm, environment o lambda.');
 }
@@ -47,6 +49,7 @@ const runtime = {
   environmentName,
   configureEnvironmentInLambda: configSource === 'lambda',
   ...(configSource === 'lambda' && environmentName === 'demo' && { documentsKeyPrefix: 'sia-unsch-demo' }),
+  ...(pilot && { documentsKeyPrefix: 'sia-unsch-piloto' }),
   ...(configSource === 'ssm' && {
     configParameterPrefix: String(app.node.tryGetContext('configParameterPrefix') ?? `/sia-unsch/${environmentName}`),
     kmsKeyArn: app.node.tryGetContext('configKmsKeyArn') as string | undefined,
@@ -79,12 +82,14 @@ new ApiStack(app, `SiaUnsch-${environmentName}-Api`, {
   ...stackConfig,
   ...runtime,
   apiAssetPath,
-  publicAccess: String(app.node.tryGetContext('enablePublicApi')) === 'true',
+  publicAccess: pilot || String(app.node.tryGetContext('enablePublicApi')) === 'true',
   demoWorkerEnabled: createIsolatedDemoQueues && enableWorkerProcessing,
+  pilotCulqiSandbox: pilot && String(app.node.tryGetContext('enablePilotCulqiSandbox')) === 'true',
   ...(identityPreview && { identityPreview: {
     assetPath: identityAssetPath,
     secretArn: String(app.node.tryGetContext('identityPreviewSecretArn') ?? ''),
     documentsBucket: String(app.node.tryGetContext('identityPreviewBucket') ?? ''),
+    ...(app.node.tryGetContext('identityPilotOrigin') && { pilotOrigin: String(app.node.tryGetContext('identityPilotOrigin')) }),
   } }),
   ...(culqiSandbox && { culqiSandbox: {
     assetPath: culqiAssetPath,

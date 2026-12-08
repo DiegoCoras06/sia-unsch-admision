@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from '@jest/globals';
 import { MemoryFileStorage } from '../../src/shared/storage/file-storage.js';
+import { requirePilotHolder } from '../../src/shared/security/pilot-access.js';
 import { testApp } from '../helpers.js';
 
 const t = testApp('2026-10-25T10:00:00-05:00');
@@ -67,6 +68,35 @@ const base = {
 } as const;
 
 const post = (over: Record<string, unknown>) => t.request.post('/api/v1/inscriptions').send({ ...base, ...over });
+
+describe('Inscripción de titular en el piloto', () => {
+  it('rechaza un DNI ajeno y guarda exclusivamente el DNI autorizado en la base temporal', async () => {
+    const authorizedDni = '00000021';
+    const otherDni = '00000022';
+    const session = 'sesion-academica-de-prueba-para-el-titular';
+    const pilot = testApp('2026-10-25T10:00:00-05:00', {
+      pilotAccess: requirePilotHolder(async (value, dni) => value === session && dni === authorizedDni),
+    });
+    const register = (documentNumber: string, cookie?: string) =>
+      pilot.request.post('/api/v1/inscriptions')
+        .set('Cookie', cookie ? `__Secure-sia-academic-dni=${cookie}` : '')
+        .send({ ...base, documentNumber });
+    try {
+      await register(authorizedDni).expect(403);
+      await register(otherDni, session).expect(403);
+      expect(await pilot.db.application.count({ where: { documentNumber: otherDni } })).toBe(0);
+      await pilot.request.get('/api/v1/inscriptions/options').expect(200)
+        .expect(({ body }) => expect(body.data).toMatchObject({ pilotIdentityRequired: true, identitySimulated: false }));
+      const { body } = await register(authorizedDni, session).expect(201);
+      const row = await pilot.db.application.findUniqueOrThrow({ where: { applicantCode: body.data.applicantCode } });
+      expect(row.documentNumber).toBe(authorizedDni);
+      expect(row.identityStatus).toBe('PENDING');
+      await register(authorizedDni, session).expect(409);
+    } finally {
+      await pilot.db.$disconnect();
+    }
+  });
+});
 
 describe('Autocompletar por DNI (ADR-015)', () => {
   it('un DNI conocido devuelve apellidos y nombres sin dígito verificador', async () => {

@@ -125,6 +125,28 @@ it('configura Culqi en un endpoint privado de una zona y preserva la Lambda prin
   });
 });
 
+it('prepara la API del piloto con secretos dedicados y reutiliza las funciones existentes', () => {
+  const template = Template.fromStack(new ApiStack(new App(), 'PilotApi', {
+    env: { account: '123456789012', region: 'us-east-2' },
+    environmentName: 'pilot', apiAssetPath: artifact, documentsKeyPrefix: 'sia-unsch-piloto',
+    publicAccess: true, pilotCulqiSandbox: true,
+  }));
+  template.resourceCountIs('AWS::Lambda::Function', 1);
+  template.resourceCountIs('AWS::EC2::VPCEndpoint', 0);
+  template.resourceCountIs('AWS::RDS::DBInstance', 0);
+  template.resourceCountIs('AWS::SecretsManager::Secret', 0);
+  template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'POST /api/v1/identity/preview' });
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    ReservedConcurrentExecutions: 3,
+    Environment: { Variables: { APP_ENV: 'pilot', S3_KEY_PREFIX: 'sia-unsch-piloto', PAYMENTS_PROVIDER: 'culqi-sandbox' } },
+  });
+  const config = JSON.stringify(template.toJSON());
+  assert.match(config, /resolve:secretsmanager/);
+  assert.match(config, /SiaUnsch-demo-Api-IdentityPreview/);
+  assert.match(config, /aws:SourceVpce/);
+  assert.doesNotMatch(config, /sia-unsch-demo-events/);
+});
+
 it('reutiliza el endpoint de Culqi para SES y OpenRouter con permisos independientes', () => {
   const workerRole = 'arn:aws:iam::123456789012:role/SiaUnsch-demo-Worker-EventsWorkerServiceRole1234';
   const openRouterSecret = 'arn:aws:secretsmanager:us-east-2:123456789012:secret:sia-unsch/demo/openrouter-ABCDEF';

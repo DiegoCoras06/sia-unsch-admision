@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { ACADEMIC_COOKIE } from '../../../shared/http/academic-session.js';
 import type { AcademicIdentity } from '../application/academic-identity.js';
 import { IDENTITY_PREVIEW_PATH } from './identity-preview-handler.js';
 
 const dni = z.string().regex(/^\d{8}$/);
 const code = z.string().min(32).max(1000).regex(/^[A-Za-z0-9._-]+$/);
-const cookie = '__Secure-sia-academic-dni';
+const cookie = ACADEMIC_COOKIE;
 const operatorRequest = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('academic-open'), limit: z.number().int().min(1).max(100), minutes: z.number().int().min(1).max(180) }),
   z.strictObject({ operation: z.literal('academic-close') }),
@@ -21,15 +22,19 @@ const http = z.object({
   requestContext: z.object({ http: z.object({ method: z.literal('POST') }) }),
 });
 
-const response = (statusCode: number, value: object, session?: string) => ({
+const response = (statusCode: number, value: object, session?: { token: string; path: string }) => ({
   statusCode,
   headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store, private', 'Referrer-Policy': 'no-referrer' },
-  ...(session && { cookies: [`${cookie}=${session}; Path=${IDENTITY_PREVIEW_PATH}; Secure; HttpOnly; SameSite=Strict`] }),
+  ...(session && { cookies: [`${cookie}=${session.token}; Path=${session.path}; Secure; HttpOnly; SameSite=Strict`] }),
   body: JSON.stringify(value),
 });
 const denied = () => response(403, { error: { code: 'ACADEMIC_DENIED', message: 'El acceso académico no está activo o no autoriza este DNI.' } });
 
-export function academicIdentityHandler(academic: AcademicIdentity, origin: string) {
+export function academicIdentityHandler(
+  academic: AcademicIdentity,
+  origin: string,
+  sessionPath: string = IDENTITY_PREVIEW_PATH,
+) {
   return async (event: unknown) => {
     // Only a direct IAM invocation has this shape. The HTTP payload is always a string body.
     const operator = operatorRequest.safeParse(event);
@@ -59,7 +64,7 @@ export function academicIdentityHandler(academic: AcademicIdentity, origin: stri
       if (body.operation === 'academic-status') return response(200, { data: { active: await academic.sessionIsActive(session) } });
       if (body.operation === 'academic-redeem') {
         const issued = await academic.redeem(body.code);
-        return issued ? response(200, { data: { active: true } }, issued) : denied();
+        return issued ? response(200, { data: { active: true } }, { token: issued, path: sessionPath }) : denied();
       }
       const result = await academic.lookup(session, body.documentNumber);
       if (result === 'DENIED') return denied();

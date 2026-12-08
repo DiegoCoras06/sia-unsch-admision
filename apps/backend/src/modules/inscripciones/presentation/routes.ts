@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { RequestMeta } from '../../../shared/audit/audit.js';
 import { handle } from '../../../shared/http/middleware.js';
 import { parse } from '../../../shared/http/validate.js';
+import { academicSessionCookie } from '../../../shared/http/academic-session.js';
 import type { FichaService } from '../application/ficha-service.js';
 import type { OrdenPagoService } from '../application/orden-pago-pdf.js';
 import type { CepreAwardees } from '../application/cepre-awardees.js';
@@ -123,7 +124,7 @@ export function inscripcionesRoutes(
     '/inscriptions',
     handle(async (req, res) => {
       const input = parse(inscriptionSchema, req.body);
-      res.status(201).json({ data: await service.register(input, meta(req)) });
+      res.status(201).json({ data: await service.register(input, meta(req), academicSessionCookie(req)) });
     }),
   );
 
@@ -239,7 +240,7 @@ export function inscripcionesRoutes(
       );
       res
         .status(201)
-        .json({ data: await service.reinscribe(b.documentNumber, b.applicantCode, b.optionCode, meta(req)) });
+        .json({ data: await service.reinscribe(b.documentNumber, b.applicantCode, b.optionCode, meta(req), academicSessionCookie(req)) });
     }),
   );
 

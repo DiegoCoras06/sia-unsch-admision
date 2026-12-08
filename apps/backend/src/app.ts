@@ -23,11 +23,12 @@ import { idempotency } from './shared/reliability/idempotency.js';
 import { CircuitBreakerRegistry, CircuitOpenError } from './shared/reliability/circuit-breaker.js';
 import { ReliabilityMetrics } from './shared/reliability/metrics.js';
 import { RateLimiter } from './shared/rate-limit/rate-limiter.js';
+import type { PilotAccess } from './shared/security/pilot-access.js';
 import { createLogger } from './shared/telemetry/logger.js';
 import { createConfiguracionModule } from './modules/configuracion/index.js';
 import { createConvocatoriasModule } from './modules/convocatorias/index.js';
 import { createSeguridadModule } from './modules/seguridad/index.js';
-import { createIdentityProvider, createUsuariosModule } from './modules/usuarios/index.js';
+import { createIdentityProvider, createUsuariosModule, pilotIdentityAccess } from './modules/usuarios/index.js';
 import type { UsabilitySurveyService } from './modules/inscripciones/index.js';
 import { createInscripcionesModule } from './modules/inscripciones/index.js';
 import {
@@ -61,6 +62,7 @@ export interface AppOverrides {
   assistantAi?: LlmProvider | null;
   /** Cola de eventos (ADR-021) en pruebas; `null` fuerza el modo local. */
   eventQueue?: EventQueue | null;
+  pilotAccess?: PilotAccess;
 }
 
 export interface Application {
@@ -87,7 +89,13 @@ export interface Application {
 }
 
 export function createApplication(env: Env, overrides: AppOverrides = {}): Application {
-  const logger = overrides.logger ?? createLogger(env.LOG_LEVEL, env.APP_ENV === 'dev');
+  const pilot = env.APP_ENV === 'pilot';
+  const endpoint = env.PILOT_IDENTITY_ENDPOINT;
+  if (pilot && !endpoint) throw new Error('No se configuró el verificador de titularidad del piloto.');
+  const pilotAccess = pilot && endpoint
+    ? pilotIdentityAccess(endpoint)
+    : env.APP_ENV === 'test' ? overrides.pilotAccess : undefined;
+  const logger = overrides.logger ?? createLogger(env.LOG_LEVEL, env.APP_ENV === 'dev', pilot);
   const clock = overrides.clock ?? (env.APP_FIXED_NOW ? shiftedClock(new Date(env.APP_FIXED_NOW)) : systemClock);
   const metrics = new ReliabilityMetrics();
   const circuits = new CircuitBreakerRegistry(clock, metrics);
@@ -97,7 +105,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
       env.DATABASE_URL,
       env.dbMaxConnections,
       env.DB_SSL_CA ? path.resolve(backendDir, env.DB_SSL_CA) : undefined,
-      env.APP_ENV === 'demo',
+      env.APP_ENV === 'demo' || pilot,
     );
   const storage =
     overrides.storage ??
@@ -207,6 +215,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
     frontendOrigin: env.FRONTEND_ORIGIN,
     fichaSecret: `ficha-qr:${env.HMAC_SECRET}`,
     syntheticOnly: env.APP_ENV === 'demo',
+    ...(pilotAccess && { pilotAccess }),
     // M02 se crea más abajo; la política vigente se consulta en cada inscripción.
     currentConsent: () => usuarios.auth.currentConsent(),
   });
@@ -268,7 +277,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
       Number(await configuracion.admin.parameter('retencion.conversaciones_dias')) || env.CHAT_RETENTION_DAYS,
   });
   // Retención de conversaciones (RF-10.11): se aplica al arrancar; el worker la repetirá a diario (ADR-012).
-  if (env.APP_ENV !== 'demo') {
+  if (env.APP_ENV !== 'demo' && !pilot) {
     setImmediate(() =>
       asistente.service
         .purgeExpired()
@@ -282,6 +291,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
   const usuarios = createUsuariosModule({
     identityProvider: identity,
     syntheticOnly: env.APP_ENV === 'demo',
+    ...(pilotAccess && { pilotAccess }),
     db,
     clock,
     outbox,

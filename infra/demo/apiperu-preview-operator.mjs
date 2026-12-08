@@ -78,11 +78,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const { ok } = await invokeAcademic({ operation: 'academic-close' });
       if (!ok) throw new Error('VENTANA_NO_CERRADA');
       console.log('VENTANA_ACADEMICA_CERRADA');
-    } else if (process.argv[2] === 'issue-code') {
+    } else if (['issue-code', 'issue-pilot-code'].includes(process.argv[2])) {
       if (process.stdin.isTTY || process.stdout.isTTY) throw new Error('USA_EL_SCRIPT_OPEN_APIPERU_DEMO');
       const dni = readFileSync(0, 'utf8').trim();
       if (!/^\d{8}$/.test(dni)) throw new Error('DNI_INVALIDO');
-      const { accessCode } = await invokeAcademic({ operation: 'academic-issue', documentNumber: dni, consent: true });
+      const operation = process.argv[2] === 'issue-pilot-code' ? 'pilot-issue' : 'academic-issue';
+      const { accessCode } = await invokeAcademic({ operation, documentNumber: dni, consent: true });
       if (typeof accessCode !== 'string') throw new Error('FALTA_CODIGO_ACADEMICO');
       process.stdout.write(accessCode);
     } else throw new Error('OPERACION_NO_RECONOCIDA');

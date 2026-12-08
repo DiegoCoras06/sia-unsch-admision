@@ -9,7 +9,7 @@ import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { Queue, QueueEncryption, RedrivePermission } from 'aws-cdk-lib/aws-sqs';
 import type { Construct } from 'constructs';
-import { connectLambda, lambdaEnvironment, type LambdaRuntimeConfig } from './lambda-runtime.js';
+import { connectLambda, lambdaEnvironment, pilotQueues, type LambdaRuntimeConfig } from './lambda-runtime.js';
 
 export interface WorkerStackProps extends StackProps, LambdaRuntimeConfig {
   readonly environmentName: string;
@@ -34,27 +34,29 @@ export class WorkerStack extends Stack {
     Tags.of(this).add('ManagedBy', 'aws-cdk');
 
     const isolated = props.createIsolatedDemoQueues ?? false;
+    const pilot = props.environmentName === 'pilot';
+    const dedicated = isolated || pilot;
     if (isolated && props.environmentName !== 'demo') throw new Error('Las colas aisladas son exclusivas de la demo.');
     if (props.environmentName === 'demo' && props.enableProcessing && !isolated)
       throw new Error('La demo requiere colas exclusivas antes de activar el procesamiento.');
     if (props.enableDemoMaintenance && (!isolated || !props.enableProcessing))
       throw new Error('Las tareas de mantenimiento requieren el procesador activo en la demo aislada.');
 
-    const queueName = isolated ? 'sia-unsch-demo-events' : props.queueName;
-    const dlqName = isolated ? 'sia-unsch-demo-events-dlq' : props.deadLetterQueueName;
+    const queueName = pilot ? pilotQueues.main : isolated ? 'sia-unsch-demo-events' : props.queueName;
+    const dlqName = pilot ? pilotQueues.deadLetter : isolated ? 'sia-unsch-demo-events-dlq' : props.deadLetterQueueName;
     const queueArn = this.formatArn({ service: 'sqs', resource: queueName });
     const dlqArn = this.formatArn({ service: 'sqs', resource: dlqName });
     const queueReference = Queue.fromQueueArn(this, 'EventsQueueReference', queueArn);
-    const deadLetterQueue = isolated
-      ? new Queue(this, 'DemoEventsDlq', {
+    const deadLetterQueue = dedicated
+      ? new Queue(this, pilot ? 'PilotEventsDlq' : 'DemoEventsDlq', {
           queueName: dlqName,
           encryption: QueueEncryption.SQS_MANAGED,
           retentionPeriod: Duration.days(14),
           redriveAllowPolicy: { redrivePermission: RedrivePermission.BY_QUEUE, sourceQueues: [queueReference] },
         })
       : Queue.fromQueueArn(this, 'ExistingEventsDlq', dlqArn);
-    const queue = isolated
-      ? new Queue(this, 'DemoEvents', {
+    const queue = dedicated
+      ? new Queue(this, pilot ? 'PilotEvents' : 'DemoEvents', {
           queueName,
           encryption: QueueEncryption.SQS_MANAGED,
           visibilityTimeout: Duration.seconds(180),
@@ -62,7 +64,7 @@ export class WorkerStack extends Stack {
         })
       : queueReference;
     const environment = lambdaEnvironment(this, props.environmentName, props);
-    const demoOrigin = isolated
+    const frontendOrigin = dedicated
       ? new CfnParameter(this, 'WorkerFrontendOrigin', { type: 'String', allowedPattern: 'https://[A-Za-z0-9.-]+' })
       : undefined;
 
@@ -75,12 +77,12 @@ export class WorkerStack extends Stack {
       timeout: Duration.seconds(30),
       memorySize: 1024,
       reservedConcurrentExecutions: 2,
-      ...(isolated && { logGroup: new LogGroup(this, 'DemoWorkerLogs', { retention: RetentionDays.ONE_WEEK }) }),
+      ...(dedicated && { logGroup: new LogGroup(this, pilot ? 'PilotWorkerLogs' : 'DemoWorkerLogs', { retention: RetentionDays.ONE_WEEK }) }),
       environment: {
         ...environment,
         SQS_QUEUE_URL: queue.queueUrl,
         SQS_REGION: this.region,
-        FRONTEND_ORIGIN: demoOrigin?.valueAsString ?? 'https://placeholder.invalid',
+        FRONTEND_ORIGIN: frontendOrigin?.valueAsString ?? 'https://placeholder.invalid',
       },
     });
     connectLambda(this, this.worker, props, environment.S3_BUCKET);

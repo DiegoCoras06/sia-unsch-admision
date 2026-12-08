@@ -28,7 +28,9 @@
           <p class="head__kicker"><span aria-hidden="true"></span>Proceso de admisión UNSCH</p>
           <h1>Inscripción 2027-I</h1>
           <p class="lead">
-            @if (identityPreview()) {
+            @if (pilotIdentity()) {
+              Piloto académico sin validez institucional. Usa tu DNI autorizado y completa la inscripción de prueba.
+            } @else if (identityPreview()) {
               Esta vista previa te permite consultar tu DNI con ApiPeruDev para la demostración.
             } @else {
               Escribe tus datos como aparecen en tu documento. Puedes inscribirte sin crear una cuenta.
@@ -72,7 +74,7 @@
           </p>
         }
 
-        @if (identityPreview() && academicAccess() !== 'active') {
+        @if (academicIdentity() && academicAccess() !== 'active') {
           <section class="card" aria-labelledby="academic-heading">
             <h2 id="academic-heading">Acceso académico</h2>
             @if (academicAccess() === 'checking') {
@@ -194,7 +196,7 @@
                 <fieldset class="sub" aria-describedby="sub-id-hint">
                   <legend class="sub__title">Identidad</legend>
                   <p id="sub-id-hint" class="sub__hint">
-                    @if (identityPreview()) {
+                    @if (academicIdentity()) {
                       Escribe los ocho dígitos de tu DNI para autocompletar nombres y apellidos con ApiPeruDev.
                     } @else if (options()?.identitySimulated) {
                       Puedes usar un DNI de ejemplo para probar el autocompletado.
@@ -278,8 +280,13 @@
                           }
                         }
                       </p>
-                      @if (identityPreview()) {
-                        <p class="field-note">Sesión académica. Los datos de identidad se muestran para la prueba.</p>
+                      @if (academicIdentity()) {
+                        @if (identityLookupError(); as message) {
+                          <p class="field-note" role="status">{{ message }}</p>
+                        }
+                        @if (identityPreview()) {
+                          <p class="field-note">Sesión académica. Los datos de identidad se muestran para la prueba.</p>
+                        }
                         @if (lookupState() === 'unavailable' && canPreviewIdentity()) {
                           <button class="btn btn--quiet" type="button" (click)="lookupAuthorizedIdentity()">
                             Reintentar consulta

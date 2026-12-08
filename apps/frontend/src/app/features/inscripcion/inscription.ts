@@ -244,9 +244,13 @@ export class InscriptionPage {
   >('idle');
   protected readonly simulated = signal(false);
   private readonly previewBusy = signal(false);
-  protected readonly identityPreview = signal(new URLSearchParams(window.location.search).get('acceso') === 'academico');
+  private readonly previewRequested = new URLSearchParams(window.location.search).get('acceso') === 'academico';
+  protected readonly pilotIdentity = computed(() => this.options()?.pilotIdentityRequired === true);
+  protected readonly identityPreview = computed(() => this.previewRequested && !this.pilotIdentity());
+  protected readonly academicIdentity = computed(() => this.previewRequested || this.pilotIdentity());
   protected readonly academicAccess = signal<'checking' | 'required' | 'active'>('checking');
   protected readonly academicError = signal<string | null>(null);
+  protected readonly identityLookupError = signal<string | null>(null);
   protected readonly identityFullName = signal<string | null>(null);
   protected readonly identityCheckDigit = signal<string | null>(null);
   protected readonly submitting = signal(false);
@@ -371,7 +375,13 @@ export class InscriptionPage {
 
   constructor() {
     if (this.identityPreview()) this.checkAcademicSession();
-    this.api.inscriptionOptions().subscribe((o) => this.options.set(o));
+    this.api.inscriptionOptions().subscribe((o) => {
+      this.options.set(o);
+      if (this.pilotIdentity()) {
+        this.draft.set(null);
+        if (!this.previewRequested) this.checkAcademicSession();
+      }
+    });
     void inject(AccountSession)
       .consent()
       .then((c) => this.consent.set(c))
@@ -389,7 +399,7 @@ export class InscriptionPage {
 
     // Adjudicados CEPRE: con el DNI completo se precargan el programa y el ciclo de la lista oficial.
     const checkCepre = () => {
-      if (this.identityPreview()) return;
+      if (this.academicIdentity()) return;
       const { modality, documentNumber } = this.form.getRawValue();
       this.cepreAward.set(null);
       this.cepreError.set(null);
@@ -455,7 +465,7 @@ export class InscriptionPage {
         this.lookupState.set('idle');
         return;
       }
-      if (this.identityPreview()) {
+      if (this.academicIdentity()) {
         this.lookupState.set('idle');
         lookupTimer = setTimeout(() => this.lookupAuthorizedIdentity(), 250);
         return;
@@ -470,7 +480,7 @@ export class InscriptionPage {
     });
 
     // Borrador en este dispositivo (RF-03.06): se guarda solo, sin la foto ni la declaración jurada.
-    if (!this.identityPreview()) this.draft.set(readDraft());
+    if (!this.academicIdentity()) this.draft.set(readDraft());
     let draftTimer: ReturnType<typeof setTimeout> | undefined;
     inject(DestroyRef).onDestroy(() => clearTimeout(draftTimer));
     this.form.valueChanges.subscribe(() => {
@@ -488,7 +498,7 @@ export class InscriptionPage {
   protected readonly draftOff = signal(false);
 
   private saveDraft(): void {
-    if (this.draftOff() || this.identityPreview()) return;
+    if (this.draftOff() || !this.options() || this.academicIdentity()) return;
     const {
       photo: _p,
       declarationAccepted: _d,
@@ -569,6 +579,7 @@ export class InscriptionPage {
     if (!this.canPreviewIdentity() || this.lookupState() === 'found') return;
     const dni = this.form.controls.documentNumber.value.trim();
     this.previewBusy.set(true);
+    this.identityLookupError.set(null);
     this.serverError.set(null);
     this.readIdentity(dni, this.api.academicIdentity(dni).pipe(finalize(() => this.previewBusy.set(false))));
   }
@@ -602,7 +613,8 @@ export class InscriptionPage {
       error: (e) => {
         if (!stillCurrent()) return;
         this.lookupState.set('manual');
-        this.serverError.set(apiErrorMessage(e));
+        if (this.academicIdentity()) this.identityLookupError.set(apiErrorMessage(e));
+        else this.serverError.set(apiErrorMessage(e));
       },
     });
   }

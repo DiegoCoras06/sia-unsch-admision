@@ -40,6 +40,7 @@ import {
 } from '../domain/account-rules.js';
 import type { DocumentType, IdentityProvider, PasswordHasher } from '../domain/ports.js';
 import { SYNTHETIC_DNI_PATTERN } from '@sia/contracts';
+import type { PilotAccess } from '../../../shared/security/pilot-access.js';
 
 interface IdentityTokenPayload {
   documentType: DocumentType;
@@ -71,6 +72,7 @@ export interface AuthDeps {
   hmacSecret: string;
   frontendOrigin: string;
   syntheticOnly?: boolean;
+  pilotAccess?: PilotAccess;
 }
 
 /** Casos de uso de la spec 002, Historias 1–4 (registro, verificación, sesión y recuperación). */
@@ -90,8 +92,9 @@ export class AuthService {
   }
 
   // ── H1: paso 1, consulta de identidad ─────────────────────────────────
-  async lookupIdentity(input: IdentityLookupRequestDto, meta: RequestMeta): Promise<IdentityLookupDto> {
+  async lookupIdentity(input: IdentityLookupRequestDto, meta: RequestMeta, academicSession?: string): Promise<IdentityLookupDto> {
     await this.d.limiter.consume(`idlookup:ip:${meta.ipHash}`, 10, 3600);
+    await this.d.pilotAccess?.(input.documentType, input.documentNumber, academicSession);
     const docKey = `idlookup:doc:${this.hmac(`${input.documentType}:${input.documentNumber}`)}`;
     if ((await this.d.limiter.peek(docKey, 3600)) >= 3) {
       throw businessRule(
@@ -101,7 +104,7 @@ export class AuthService {
     }
 
     let payload: IdentityTokenPayload;
-    if (input.documentType === 'DNI') {
+    if (input.documentType === 'DNI' && !this.d.pilotAccess) {
       if (!/^\d{8}$/.test(input.documentNumber))
         throw validationError('El DNI debe tener 8 dígitos.', [{ field: 'documentNumber', issue: '8 dígitos' }]);
       if (!input.checkDigit)
@@ -189,13 +192,13 @@ export class AuthService {
       paternalSurname: payload.paternalSurname,
       maternalSurname: payload.maternalSurname,
       isMinor: payload.birthDate ? isMinor(new Date(payload.birthDate), this.d.clock.now()) : false,
-      simulated: this.d.identity.simulated,
+      simulated: !this.d.pilotAccess && this.d.identity.simulated,
       identityToken: await this.d.tokens.signIdentity({ ...payload }),
     };
   }
 
   // ── H1: paso 2, crear la cuenta ────────────────────────────────────────
-  async register(input: RegisterRequestDto, meta: RequestMeta): Promise<RegisterResultDto> {
+  async register(input: RegisterRequestDto, meta: RequestMeta, academicSession?: string): Promise<RegisterResultDto> {
     const identity = await this.d.tokens.verifyIdentity<IdentityTokenPayload>(input.identityToken);
     if (identity === 'expired')
       throw businessRule('IDENTITY_TOKEN_EXPIRED', 'Pasaron más de 10 minutos. Vuelve a verificar tu documento.');
@@ -204,6 +207,7 @@ export class AuthService {
     if (this.d.syntheticOnly && (identity.documentType !== 'DNI' || !SYNTHETIC_DNI_PATTERN.test(identity.documentNumber))) {
       throw businessRule('DEMO_SYNTHETIC_ONLY', 'La demo acepta cuentas solo con DNI de prueba.');
     }
+    await this.d.pilotAccess?.(identity.documentType, identity.documentNumber, academicSession);
 
     const consent = await this.d.persistence.consentDocument.findFirstOrThrow({ orderBy: { publishedAt: 'desc' } });
     if (input.consentVersion !== consent.version) {

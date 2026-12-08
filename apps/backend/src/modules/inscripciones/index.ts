@@ -18,6 +18,7 @@ import { OrdenPagoService } from './application/orden-pago-pdf.js';
 import { CepreAwardees } from './application/cepre-awardees.js';
 import { inscripcionesRoutes } from './presentation/routes.js';
 import { ApplicationDocuments } from './application/application-documents.js';
+import type { PilotAccess } from '../../shared/security/pilot-access.js';
 
 export function createInscripcionesModule(deps: {
   db: Db;
@@ -34,6 +35,7 @@ export function createInscripcionesModule(deps: {
   /** Firma del QR de la ficha (spec 003, Historia 5). */
   fichaSecret: string;
   syntheticOnly?: boolean;
+  pilotAccess?: PilotAccess;
   currentConsent?: () => Promise<{ version: string; textMarkdown: string }>;
 }) {
   const repo = new PrismaInscriptionRepository(deps.db);
@@ -45,7 +47,12 @@ export function createInscripcionesModule(deps: {
     currentCallCode: async () => (await deps.convocatorias.getCurrentCall()).code,
   });
   const ficha = new FichaService({ ...deps, persistence: deps.db, secret: deps.fichaSecret });
-  const orden = new OrdenPagoService({ inscriptions: service, clock: deps.clock, frontendOrigin: deps.frontendOrigin });
+  const orden = new OrdenPagoService({
+    inscriptions: service,
+    clock: deps.clock,
+    frontendOrigin: deps.frontendOrigin,
+    pilot: Boolean(deps.pilotAccess),
+  });
   const cepre = new CepreAwardees({ ...deps, persistence: deps.db });
 
   // Correo de confirmación con el código de postulante y la orden de pago (sin datos sensibles en el asunto).

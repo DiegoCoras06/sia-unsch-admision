@@ -12,7 +12,7 @@ export const TEST_URL = 'postgresql://sia_test:sia_test_only@127.0.0.1:5434/sia_
 /** Aplicación real contra la base de pruebas, con reloj controlable y correo en memoria. */
 export function testApp(
   now: string | Clock = '2026-10-25T10:00:00-05:00',
-  extra: Pick<AppOverrides, 'assistantAi' | 'paymentGateway' | 'eventQueue'> = {},
+  extra: Pick<AppOverrides, 'assistantAi' | 'paymentGateway' | 'eventQueue' | 'pilotAccess'> = {},
 ) {
   const env = loadEnv({
     NODE_ENV: 'test',

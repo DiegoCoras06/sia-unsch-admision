@@ -12,6 +12,7 @@ import type { ConvocatoriasQueries } from '../../convocatorias/index.js';
 import { DuplicateApplicationError, type InscriptionRepository } from './inscription-repository.js';
 import type { AccessService } from '../../seguridad/index.js';
 import { SYNTHETIC_DNI_PATTERN } from '@sia/contracts';
+import type { PilotAccess } from '../../../shared/security/pilot-access.js';
 import { applicantCodeFromSequence, type IdentityProvider } from '../../usuarios/index.js';
 import {
   CAMPUSES,
@@ -132,6 +133,7 @@ export class InscriptionService {
       convocatorias: ConvocatoriasQueries;
       access: AccessService;
       syntheticOnly?: boolean;
+      pilotAccess?: PilotAccess;
       /** RF-13.09: política de tratamiento de datos vigente (la publica M02). */
       currentConsent?: () => Promise<{ version: string; textMarkdown: string }>;
     },
@@ -192,7 +194,8 @@ export class InscriptionService {
     return {
       callCode: call.code,
       /** La consulta de DNI es simulada (identidades de prueba) y no RENIEC real. */
-      identitySimulated: this.d.identity.simulated,
+      identitySimulated: !this.d.pilotAccess && this.d.identity.simulated,
+      ...(this.d.pilotAccess && { pilotIdentityRequired: true }),
       maritalStatus: MARITAL_STATUS,
       economicDependency: ECONOMIC_DEPENDENCY,
       preparation: PREPARATION,
@@ -209,11 +212,12 @@ export class InscriptionService {
   }
 
   /** H1–H3: registrar la inscripción. */
-  async register(input: InscriptionInput, meta: RequestMeta): Promise<InscriptionSummary> {
+  async register(input: InscriptionInput, meta: RequestMeta, academicSession?: string): Promise<InscriptionSummary> {
     if (this.d.syntheticOnly && (input.documentType !== 'DNI' || !SYNTHETIC_DNI_PATTERN.test(input.documentNumber))) {
       throw businessRule('DEMO_SYNTHETIC_ONLY', 'La demo acepta inscripciones solo con DNI de prueba.');
     }
     await this.d.limiter.consume(`inscription:${meta.ipHash}`, 10, 3600);
+    await this.d.pilotAccess?.(input.documentType, input.documentNumber, academicSession);
     const now = this.d.clock.now();
     const call = await this.d.convocatorias.getCurrentCall();
 
@@ -482,8 +486,10 @@ export class InscriptionService {
     applicantCode: string,
     optionCode: string,
     meta: RequestMeta,
+    academicSession?: string,
   ): Promise<InscriptionSummary> {
     await this.d.limiter.consume(`reinscription:${meta.ipHash}`, 20, 3600);
+    await this.d.pilotAccess?.('DNI', documentNumber.trim(), academicSession);
     const { row, call } = await this.reinscriptionSource(documentNumber, applicantCode);
     const reason = await this.reinscriptionBlocker(row, call);
     if (reason) throw businessRule('REINSCRIPTION_NOT_ALLOWED', reason);

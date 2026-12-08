@@ -41,13 +41,13 @@ const limaDate = (d: Date, withTime = true) =>
  * descarga ya lo escribió.
  */
 export class OrdenPagoService {
-  constructor(private readonly d: { inscriptions: InscriptionService; clock: Clock; frontendOrigin: string }) {}
+  constructor(private readonly d: { inscriptions: InscriptionService; clock: Clock; frontendOrigin: string; pilot?: boolean }) {}
 
   async pdf(documentNumber: string, applicantCode: string, meta: RequestMeta): Promise<Buffer> {
     const s = await this.d.inscriptions.status(documentNumber, applicantCode, meta);
     if (s.status === 'ANULADA')
       throw businessRule('INSCRIPTION_ANNULLED', 'La inscripción está anulada: no tiene orden de pago.');
-    const qr = await QRCode.toBuffer(`UNSCH-ADMISION|${s.applicantCode}|S/ ${s.fee.total}`, {
+    const qr = this.d.pilot ? null : await QRCode.toBuffer(`UNSCH-ADMISION|${s.applicantCode}|S/ ${s.fee.total}`, {
       margin: 0,
       width: 240,
       errorCorrectionLevel: 'M',
@@ -55,7 +55,7 @@ export class OrdenPagoService {
     const now = this.d.clock.now();
     const portal = `${this.d.frontendOrigin.replace(/^https?:\/\//, '')}/mi-inscripcion`;
     const paid = s.status === 'APTA';
-    const title = paid ? 'Constancia de inscripción' : 'Orden de pago';
+    const title = this.d.pilot ? 'Pago de prueba' : paid ? 'Constancia de inscripción' : 'Orden de pago';
 
     return renderPdf(`${title} ${s.applicantCode}`, (doc) => {
       // Todo se dibuja con posiciones fijas: sin margen inferior, PDFKit nunca abre una segunda hoja.
@@ -67,7 +67,10 @@ export class OrdenPagoService {
       const CW = R - L;
       const half = (CW - 20) / 2;
 
-      let y = letterhead(doc, { title, subtitle: `Concurso de Admisión 2027-I${paid ? ', pago confirmado' : ''}` });
+      let y = letterhead(doc, {
+        title,
+        subtitle: this.d.pilot ? 'Piloto académico · Sin validez institucional' : `Concurso de Admisión 2027-I${paid ? ', pago confirmado' : ''}`,
+      });
 
       // ── Código de postulante, estado, monto y QR ──────────────
       y += 8;
@@ -113,7 +116,7 @@ export class OrdenPagoService {
         .lineWidth(0.6)
         .strokeColor(LINE)
         .stroke();
-      doc.image(qr, qrX, y + 8, { width: qrSize });
+      if (qr) doc.image(qr, qrX, y + 8, { width: qrSize });
       y += bandH + 22;
 
       // ── Filas «dato : valor», como los documentos oficiales ────
@@ -227,7 +230,16 @@ export class OrdenPagoService {
           .fontSize(8.5)
           .list(lines, x + 16, y + 36, { width: half - 30, bulletRadius: 1.5, paragraphGap: 2, textIndent: 9 });
       };
-      if (paid) {
+      if (this.d.pilot) {
+        card(L, '1', 'Operación de prueba', [
+          `Entra a ${portal} con tu DNI y este código.`,
+          paid ? 'Descarga tu ficha académica de prueba.' : 'Usa únicamente el método de pago de prueba del portal.',
+        ]);
+        card(L + half + 20, '2', 'Validez del documento', [
+          'Documento académico de prueba, sin validez institucional.',
+          'No realices depósitos ni pagos en ventanilla.',
+        ]);
+      } else if (paid) {
         card(L, '1', 'Descarga tu ficha de inscripción', [
           `Entra a ${portal} con tu DNI y este código.`,
           'Imprime la ficha con QR y llévala con tu DNI original.',
@@ -251,7 +263,7 @@ export class OrdenPagoService {
       y += cardH + 14;
 
       // ── Nota ───────────────────────────────────────────────────
-      const notes = [
+      const notes = this.d.pilot ? ['Los importes de este documento son didácticos.'] : [
         'Los pagos no se devuelven ni se transfieren a otro postulante o concurso (Art. 18 del Reglamento de Admisión).',
         paid
           ? 'Guarda esta constancia junto con tu ficha de inscripción.'
@@ -275,7 +287,7 @@ export class OrdenPagoService {
 
       // ── Sello de la entidad recaudadora y firma (pago en ventanilla) ──
       const footTop = H - 62;
-      if (!paid && footTop - y > 46) {
+      if (!this.d.pilot && !paid && footTop - y > 46) {
         const boxH = Math.min(72, footTop - y - 10);
         doc
           .roundedRect(L, y, half, boxH, 6)

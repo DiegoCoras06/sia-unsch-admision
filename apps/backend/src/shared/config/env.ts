@@ -3,7 +3,7 @@ import { z } from 'zod';
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    APP_ENV: z.enum(['dev', 'test', 'demo']).default('dev'),
+    APP_ENV: z.enum(['dev', 'test', 'demo', 'pilot']).default('dev'),
     API_HOST: z.string().default('127.0.0.1'),
     API_PORT: z.coerce.number().int().positive().default(3000),
     FRONTEND_ORIGIN: z.url().default('http://127.0.0.1:4200'),
@@ -18,6 +18,7 @@ const schema = z
     IDENTITY_PROVIDER: z.enum(['mock', 'apiperu']).default('mock'),
     APIPERU_TOKEN: z.string().min(8).optional(),
     APIPERU_URL: z.url().optional(),
+    PILOT_IDENTITY_ENDPOINT: z.string().regex(/^https:\/\/vpce-[a-z0-9-]+\.lambda\.us-east-2\.vpce\.amazonaws\.com$/).optional(),
     /** Ruta al certificado raíz de RDS (global-bundle.pem) para verificar SSL. */
     DB_SSL_CA: z.string().optional(),
     // Archivos privados (ADR-010): 'local' en desarrollo (apps/backend/.dev-storage) o 's3' (bucket privado).
@@ -113,9 +114,9 @@ const schema = z
     path: ['PAYMENTS_PROVIDER'],
   })
   .refine((e) => e.PAYMENTS_PROVIDER !== 'culqi-sandbox' || (
-    e.APP_ENV === 'demo' && /^pk_test_[A-Za-z0-9]+$/.test(e.CULQI_PUBLIC_KEY ?? '') &&
+    (e.APP_ENV === 'demo' || e.APP_ENV === 'pilot') && /^pk_test_[A-Za-z0-9]+$/.test(e.CULQI_PUBLIC_KEY ?? '') &&
     e.CULQI_SANDBOX_FUNCTION && e.CULQI_SANDBOX_ENDPOINT && !e.CULQI_SECRET_KEY && !e.CULQI_API_URL
-  ), { message: 'Culqi sandbox requiere la función de la demo y una llave pública de prueba.', path: ['PAYMENTS_PROVIDER'] })
+  ), { message: 'Culqi sandbox requiere la función de pruebas y una llave pública de prueba.', path: ['PAYMENTS_PROVIDER'] })
   .refine((e) => e.APP_ENV !== 'demo' || e.PAYMENTS_PROVIDER !== 'culqi', {
     message: 'La demo AWS solo admite el simulador o Culqi sandbox.', path: ['PAYMENTS_PROVIDER'],
   })
@@ -125,6 +126,35 @@ const schema = z
   .refine((e) => !(e.APP_ENV === 'demo' && e.APP_FIXED_NOW), {
     message: 'APP_FIXED_NOW está prohibida en el entorno demo (research R-03)',
     path: ['APP_FIXED_NOW'],
+  })
+  .superRefine((e, ctx) => {
+    const database = URL.canParse(e.DATABASE_URL) ? new URL(e.DATABASE_URL) : null;
+    const pilotDatabase = database?.pathname === '/sia_unsch_piloto';
+    if (e.APP_ENV !== 'pilot' && !pilotDatabase) return;
+    const requireSetting = (condition: unknown, path: string, message: string) => {
+      if (!condition) ctx.addIssue({ code: 'custom', path: [path], message });
+    };
+    requireSetting(pilotDatabase && e.APP_ENV === 'pilot' && database.username === 'sia_pilot_lambda' &&
+      /^admision-unsch-db\.[a-z0-9]+\.us-east-2\.rds\.amazonaws\.com$/.test(database.hostname),
+      'DATABASE_URL', 'El piloto exige la base RDS sia_unsch_piloto y el usuario sia_pilot_lambda.');
+    if (e.APP_ENV !== 'pilot') return;
+    requireSetting(e.DB_SSL_CA && (e.DB_MAX_CONNECTIONS ?? 1) === 1, 'DB_SSL_CA', 'El piloto usa TLS verificado y una conexión por entorno.');
+    requireSetting(URL.canParse(e.FRONTEND_ORIGIN) && new URL(e.FRONTEND_ORIGIN).origin === e.FRONTEND_ORIGIN && e.FRONTEND_ORIGIN.startsWith('https://'),
+      'FRONTEND_ORIGIN', 'El piloto necesita un origen HTTPS exacto.');
+    requireSetting(e.IDENTITY_PROVIDER === 'mock' && !e.APIPERU_TOKEN && !e.APIPERU_URL && e.PILOT_IDENTITY_ENDPOINT,
+      'PILOT_IDENTITY_ENDPOINT', 'El piloto delega la identidad a la Lambda autorizada, sin claves de ApiPeru en la API.');
+    requireSetting(e.FILE_STORAGE === 's3' && e.S3_KEY_PREFIX === 'sia-unsch-piloto',
+      'S3_KEY_PREFIX', 'El piloto requiere un prefijo privado de documentos exclusivo.');
+    requireSetting(e.OUTBOX_DISPATCH_MODE === 'worker' &&
+      /^https:\/\/vpce-[a-z0-9-]+\.sqs\.us-east-2\.vpce\.amazonaws\.com$/.test(e.SQS_ENDPOINT_URL ?? '') &&
+      /^https:\/\/sqs\.us-east-2\.amazonaws\.com\/\d{12}\/sia-unsch-piloto-events$/.test(e.SQS_QUEUE_URL ?? ''),
+      'SQS_QUEUE_URL', 'El piloto requiere un Worker y una cola privada exclusiva.');
+    requireSetting(e.PAYMENTS_PROVIDER !== 'culqi', 'PAYMENTS_PROVIDER', 'El piloto solo admite pagos de prueba.');
+    requireSetting(!e.OPENROUTER_API_KEY && !e.OPENROUTER_DEMO_UNTIL, 'OPENROUTER_API_KEY',
+      'El asistente del piloto usa reglas locales hasta que exista un canal sin datos personales.');
+    requireSetting(e.EMAIL_PROVIDER === 'console', 'EMAIL_PROVIDER',
+      'El piloto usa correo de prueba hasta que se configure una lista de destinatarios verificados.');
+    requireSetting(!e.APP_FIXED_NOW, 'APP_FIXED_NOW', 'El piloto usa la hora real.');
   });
 
 export type Env = z.infer<typeof schema> & {
@@ -143,7 +173,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const env = parsed.data;
   return {
     ...env,
-    cookieSecure: env.APP_ENV === 'demo',
-    dbMaxConnections: env.DB_MAX_CONNECTIONS ?? (env.APP_ENV === 'demo' ? 1 : 10),
+    cookieSecure: env.APP_ENV === 'demo' || env.APP_ENV === 'pilot',
+    dbMaxConnections: env.DB_MAX_CONNECTIONS ?? (env.APP_ENV === 'demo' || env.APP_ENV === 'pilot' ? 1 : 10),
   };
 }

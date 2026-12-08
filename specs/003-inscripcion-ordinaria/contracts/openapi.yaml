@@ -9,7 +9,7 @@ paths:
   /identity/lookup:
     post:
       summary: Autocompletar apellidos y nombres a partir del DNI
-      description: Límite de 20 consultas por hora por IP. Si el proveedor no encuentra el DNI, `found = false` y el postulante escribe sus datos.
+      description: Consulta pública del catálogo sintético, limitada a 20 consultas por hora por IP. En el piloto, la búsqueda real se realiza con la sesión académica autorizada antes de entrar al formulario.
       requestBody:
         required: true
         content:
@@ -50,6 +50,7 @@ paths:
   /inscriptions:
     post:
       summary: Registrar la inscripción
+      description: El piloto exige una sesión académica activa para el DNI del titular. La confirmación de titularidad se realiza antes de guardar.
       requestBody:
         required: true
         content:
@@ -127,6 +128,7 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/InscriptionSummary' }
         '400': { description: Datos inválidos (incluye foto) }
+        '403': { description: Sesión del piloto ausente o DNI fuera del alcance autorizado. }
         '409': { description: '`ALREADY_REGISTERED`' }
         '422': { description: '`STAGE_CLOSED`, `REGISTRATION_NOT_ALLOWED`, `NO_VACANCIES`, `INVALID_UBIGEO`' }
 

@@ -5,6 +5,7 @@ import type { RequestMeta } from '../../../shared/audit/audit.js';
 import { unauthorized } from '../../../shared/http/errors.js';
 import { handle } from '../../../shared/http/middleware.js';
 import { parse } from '../../../shared/http/validate.js';
+import { academicSessionCookie } from '../../../shared/http/academic-session.js';
 import { SESSION_TTL, type Permission } from '../../seguridad/index.js';
 import type { StaffAdmin } from '../application/staff-admin.js';
 import type { StaffAuthService } from '../application/staff-auth-service.js';
@@ -107,14 +108,14 @@ export function usuariosRoutes(
   router.post(
     '/auth/identity/lookup',
     handle(async (req, res) => {
-      res.json({ data: await auth.lookupIdentity(parse(lookupSchema, req.body), meta(req)) });
+      res.json({ data: await auth.lookupIdentity(parse(lookupSchema, req.body), meta(req), academicSessionCookie(req)) });
     }),
   );
 
   router.post(
     '/auth/register',
     handle(async (req, res) => {
-      res.status(201).json({ data: await auth.register(parse(registerSchema, req.body), meta(req)) });
+      res.status(201).json({ data: await auth.register(parse(registerSchema, req.body), meta(req), academicSessionCookie(req)) });
     }),
   );
 

@@ -10,6 +10,12 @@ export interface LambdaRuntimeConfig {
   readonly documentsKeyPrefix?: string;
 }
 
+export const pilotQueues = {
+  main: 'sia-unsch-piloto-events',
+  deadLetter: 'sia-unsch-piloto-events-dlq',
+} as const;
+export const identityPreviewFunctionName = 'SiaUnsch-demo-Api-IdentityPreview';
+
 export function lambdaEnvironment(stack: Stack, name: string, config: LambdaRuntimeConfig) {
   const bucketName = new CfnParameter(stack, 'DocumentsBucketName', {
     type: 'String',
@@ -31,6 +37,32 @@ export function lambdaEnvironment(stack: Stack, name: string, config: LambdaRunt
     PAYMENTS_PROVIDER: 'mock',
     LOG_LEVEL: 'info',
   };
+  if (name === 'pilot') {
+    if (config.configParameterPrefix || config.configureEnvironmentInLambda || config.documentsKeyPrefix !== 'sia-unsch-piloto') {
+      throw new Error('El piloto requiere Secrets Manager y un prefijo de documentos dedicado.');
+    }
+    const secret = (key: string) => `{{resolve:secretsmanager:sia-unsch/piloto/runtime:SecretString:${key}}}`;
+    const sqsEndpoint = new CfnParameter(stack, 'PilotSqsEndpointUrl', {
+      type: 'String',
+      allowedPattern: 'https://vpce-[a-z0-9-]+\\.sqs\\.us-east-2\\.vpce\\.amazonaws\\.com',
+    });
+    const lambdaEndpoint = new CfnParameter(stack, 'PilotLambdaEndpointUrl', {
+      type: 'String',
+      allowedPattern: 'https://vpce-[a-z0-9-]+\\.lambda\\.us-east-2\\.vpce\\.amazonaws\\.com',
+    });
+    return {
+      ...environment,
+      DATABASE_URL: secret('databaseUrl'),
+      JWT_SECRET: secret('jwtSecret'),
+      IDENTITY_TOKEN_SECRET: secret('identityTokenSecret'),
+      HMAC_SECRET: secret('hmacSecret'),
+      SQS_QUEUE_URL: `https://sqs.${stack.region}.${stack.urlSuffix}/${stack.account}/${pilotQueues.main}`,
+      SQS_ENDPOINT_URL: sqsEndpoint.valueAsString,
+      PILOT_IDENTITY_ENDPOINT: lambdaEndpoint.valueAsString,
+      OUTBOX_DISPATCH_MODE: 'worker',
+      LOG_LEVEL: 'warn',
+    };
+  }
   if (config.configParameterPrefix !== undefined) {
     return { ...environment, CONFIG_PARAMETER_PREFIX: config.configParameterPrefix };
   }

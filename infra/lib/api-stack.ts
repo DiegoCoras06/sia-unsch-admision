@@ -1,4 +1,4 @@
-import { CfnOutput, CfnParameter, Duration, Stack, Tags, type StackProps } from 'aws-cdk-lib';
+import { ArnFormat, CfnOutput, CfnParameter, Duration, Stack, Tags, type StackProps } from 'aws-cdk-lib';
 import { CfnStage, HttpApi, HttpMethod, PayloadFormatVersion } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpIamAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
@@ -6,7 +6,7 @@ import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { Architecture, Code, Function, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import type { Construct } from 'constructs';
-import { connectLambda, lambdaEnvironment, type LambdaRuntimeConfig } from './lambda-runtime.js';
+import { connectLambda, identityPreviewFunctionName, lambdaEnvironment, type LambdaRuntimeConfig } from './lambda-runtime.js';
 import { addCulqiSandbox, type CulqiSandboxProps } from './culqi-sandbox.js';
 import { addSesSandbox } from './ses-sandbox.js';
 import { addOpenRouterDemo } from './openrouter-demo.js';
@@ -16,7 +16,8 @@ export interface ApiStackProps extends StackProps, LambdaRuntimeConfig {
   readonly apiAssetPath: string;
   readonly publicAccess?: boolean;
   readonly demoWorkerEnabled?: boolean;
-  readonly identityPreview?: { assetPath: string; secretArn: string; documentsBucket: string };
+  readonly pilotCulqiSandbox?: boolean;
+  readonly identityPreview?: { assetPath: string; secretArn: string; documentsBucket: string; pilotOrigin?: string };
   readonly culqiSandbox?: CulqiSandboxProps;
   readonly sesSandbox?: { assetPath: string; workerRoleArn: string };
   readonly openRouterDemo?: { assetPath: string; secretArn: string };
@@ -27,6 +28,10 @@ export class ApiStack extends Stack {
     super(scope, id, props);
     Tags.of(this).add('Project', 'sia-unsch-admision');
     Tags.of(this).add('Environment', props.environmentName);
+    const pilot = props.environmentName === 'pilot';
+    if (pilot && (!props.publicAccess || props.identityPreview || props.culqiSandbox || props.sesSandbox || props.openRouterDemo)) {
+      throw new Error('El piloto reutiliza las integraciones externas existentes y requiere su propia API HTTP.');
+    }
 
     const frontendOrigin = new CfnParameter(this, 'FrontendOrigin', {
       type: 'String',
@@ -42,7 +47,7 @@ export class ApiStack extends Stack {
       handler: 'lambda-api.handler',
       memorySize: 1024,
       timeout: Duration.seconds(28),
-      reservedConcurrentExecutions: props.demoWorkerEnabled ? 3 : 5,
+      reservedConcurrentExecutions: props.demoWorkerEnabled || pilot ? 3 : 5,
       logGroup: new LogGroup(this, 'ApiLogs', {
         retention: props.environmentName === 'demo' ? RetentionDays.ONE_WEEK : RetentionDays.TWO_WEEKS,
       }),
@@ -67,10 +72,10 @@ export class ApiStack extends Stack {
     }
 
     const api = new HttpApi(this, 'HttpApi', { createDefaultStage: true });
-    if (props.environmentName === 'demo') {
+    if (props.environmentName === 'demo' || pilot) {
       const defaultStage = api.defaultStage!.node.defaultChild as CfnStage;
       // CloudFormation skipped the failed stage during recovery. Keep the replacement's logical ID stable.
-      defaultStage.overrideLogicalId('DemoDefaultStage');
+      if (!pilot) defaultStage.overrideLogicalId('DemoDefaultStage');
       defaultStage.defaultRouteSettings = {
         throttlingRateLimit: 10,
         throttlingBurstLimit: 20,
@@ -93,14 +98,49 @@ export class ApiStack extends Stack {
       });
       this.addIdentityPreview(api, identityPreviewOrigin.valueAsString, props.identityPreview);
     }
+    if (pilot) {
+      const identityArn = this.formatArn({
+        service: 'lambda',
+        resource: 'function',
+        resourceName: identityPreviewFunctionName,
+        arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+      });
+      const endpointId = new CfnParameter(this, 'PilotLambdaEndpointId', { type: 'String', allowedPattern: 'vpce-[a-f0-9]+' });
+      const functions = [identityArn];
+      if (props.pilotCulqiSandbox) {
+        const culqiSandboxFunction = 'SiaUnsch-demo-Api-CulqiSandbox';
+        functions.push(this.formatArn({ service: 'lambda', resource: 'function', resourceName: culqiSandboxFunction,
+          arnFormat: ArnFormat.COLON_RESOURCE_NAME }));
+        const culqiKey = new CfnParameter(this, 'PilotCulqiTestPublicKey', { type: 'String', allowedPattern: 'pk_test_[A-Za-z0-9]+' });
+        const endpointUrl = this.node.findChild('PilotLambdaEndpointUrl') as CfnParameter;
+        apiFunction.addEnvironment('PAYMENTS_PROVIDER', 'culqi-sandbox');
+        apiFunction.addEnvironment('CULQI_PUBLIC_KEY', culqiKey.valueAsString);
+        apiFunction.addEnvironment('CULQI_SANDBOX_FUNCTION', culqiSandboxFunction);
+        apiFunction.addEnvironment('CULQI_SANDBOX_ENDPOINT', endpointUrl.valueAsString);
+      }
+      apiFunction.addToRolePolicy(new PolicyStatement({
+        actions: ['lambda:InvokeFunction'],
+        resources: functions,
+        conditions: { StringEquals: { 'aws:SourceVpce': endpointId.valueAsString } },
+      }));
+      const identity = Function.fromFunctionAttributes(this, 'ExistingIdentityPreview', { functionArn: identityArn, sameEnvironment: true });
+      api.addRoutes({
+        path: '/api/v1/identity/preview',
+        methods: [HttpMethod.POST],
+        integration: new HttpLambdaIntegration('PilotIdentityPreview', identity, { payloadFormatVersion: PayloadFormatVersion.VERSION_2_0 }),
+      });
+    }
     new CfnOutput(this, 'ApiUrl', { value: api.url! });
     new CfnOutput(this, 'ApiFunctionName', { value: apiFunction.functionName });
   }
 
   private addIdentityPreview(api: HttpApi, frontendOrigin: string, config: NonNullable<ApiStackProps['identityPreview']>) {
-    const base = 'SiaUnsch-demo-Api-IdentityPreview';
+    const base = identityPreviewFunctionName;
     if (!/^arn:aws:secretsmanager:[a-z0-9-]+:\d{12}:secret:sia-unsch\/demo\/apiperu-preview-[A-Za-z0-9]{6}$/.test(config.secretArn) ||
       !/^[a-z0-9][a-z0-9.-]{2,62}$/.test(config.documentsBucket)) throw new Error('Configura el ARN completo del secreto dedicado y el bucket privado.');
+    if (config.pilotOrigin && !/^https:\/\/[a-z0-9-]+\.cloudfront\.net$/.test(config.pilotOrigin)) {
+      throw new Error('Configura exactamente el origen HTTPS de CloudFront del piloto.');
+    }
     const role = new Role(this, 'IdentityPreviewRole', {
       roleName: `${base}Role`, assumedBy: new ServicePrincipal('lambda.amazonaws.com'),
     });
@@ -134,6 +174,7 @@ export class ApiStack extends Stack {
         IDENTITY_PREVIEW_BUCKET: config.documentsBucket,
         IDENTITY_BUCKET_OWNER: this.account,
         IDENTITY_PREVIEW_SECRET_ARN: config.secretArn,
+        ...(config.pilotOrigin && { IDENTITY_PILOT_ORIGIN: config.pilotOrigin }),
       },
     });
     api.addRoutes({

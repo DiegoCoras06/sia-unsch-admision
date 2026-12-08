@@ -30,6 +30,24 @@ const synth = (enableProcessing = false, createIsolatedDemoQueues = false, enabl
   );
 
 describe('WorkerStack SQS', () => {
+  it('crea solo las colas exclusivas del piloto y reutiliza el endpoint existente', () => {
+    const template = Template.fromStack(new WorkerStack(new App(), 'PilotWorker', {
+      env: { account: '123456789012', region: 'us-east-2' },
+      environmentName: 'pilot',
+      workerAssetPath: artifact,
+      queueName: 'sia-unsch-demo-events',
+      deadLetterQueueName: 'sia-unsch-demo-events-dlq',
+      documentsKeyPrefix: 'sia-unsch-piloto',
+    }));
+    template.resourceCountIs('AWS::EC2::VPCEndpoint', 0);
+    template.resourceCountIs('AWS::SQS::Queue', 2);
+    template.hasResourceProperties('AWS::SQS::Queue', { QueueName: 'sia-unsch-piloto-events', VisibilityTimeout: 180 });
+    template.hasResourceProperties('AWS::SQS::Queue', { QueueName: 'sia-unsch-piloto-events-dlq' });
+    template.hasResourceProperties('AWS::Lambda::EventSourceMapping', {
+      Enabled: false, FunctionResponseTypes: ['ReportBatchItemFailures'],
+    });
+    assert.doesNotMatch(JSON.stringify(template.toJSON()), /sia-unsch-demo-events/);
+  });
   it('importa las colas existentes y nunca crea otra cola', () => {
     const template = synth();
     template.resourceCountIs('AWS::SQS::Queue', 0);

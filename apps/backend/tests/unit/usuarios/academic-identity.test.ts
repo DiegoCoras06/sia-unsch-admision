@@ -38,6 +38,7 @@ function fixture() {
     academic,
     lookup,
     handler: academicIdentityHandler(academic, origin),
+    pilot: new AcademicIdentity(store, academicCredentials(async () => Buffer.alloc(32, 17), 'https://piloto.example.invalid'), lookup, () => now),
     advance: (ms: number) => { now += ms; },
   };
 }
@@ -77,6 +78,34 @@ describe('Acceso académico con presupuesto compartido', () => {
     const session2 = (await academic.redeem((await academic.issue(other))!))!;
     const results = await Promise.all([academic.lookup(session1, dni), academic.lookup(session2, other)]);
     expect(results.filter((result) => result === 'LIMIT')).toHaveLength(1);
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
+
+  it('separa la autorización de DEMO y PILOTO y comprueba titularidad sin gastar consultas', async () => {
+    const { academic, pilot, lookup } = fixture();
+    await academic.openWindow(1, 60);
+    const demoCode = (await academic.issue(dni))!;
+    expect(await pilot.redeem(demoCode)).toBeNull();
+    const demoSession = (await academic.redeem(demoCode))!;
+    const pilotSession = (await pilot.redeem((await pilot.issue(dni))!))!;
+    expect(await pilot.sessionAuthorizes(demoSession, dni)).toBe(false);
+    expect(await pilot.sessionAuthorizes(pilotSession, other)).toBe(false);
+    expect(await pilot.sessionAuthorizes(pilotSession, dni)).toBe(true);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(await academic.closeWindow()).toBe(true);
+    expect(await pilot.sessionAuthorizes(pilotSession, dni)).toBe(false);
+  });
+
+  it('permite el registro manual del titular del piloto aunque se agote el cupo', async () => {
+    const { academic, pilot, lookup } = fixture();
+    await academic.openWindow(1, 60);
+    const previous = (await academic.redeem((await academic.issue(dni))!))!;
+    await academic.lookup(previous, dni);
+    expect(await academic.issue(other)).toBeNull();
+    const code = (await pilot.issue(other, { allowWithoutQuota: true }))!;
+    const session = (await pilot.redeem(code))!;
+    expect(await pilot.lookup(session, other)).toBe('LIMIT');
+    expect(await pilot.sessionAuthorizes(session, other)).toBe(true);
     expect(lookup).toHaveBeenCalledTimes(1);
   });
 

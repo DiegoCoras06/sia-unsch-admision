@@ -288,6 +288,7 @@ export interface InscriptionOptionsDto {
   callCode: string;
   /** true: la consulta de DNI usa identidades de prueba; false: RENIEC real. */
   identitySimulated?: boolean;
+  pilotIdentityRequired?: boolean;
   maritalStatus: Record<string, string>;
   economicDependency: Record<string, string>;
   preparation: Record<string, string>;
