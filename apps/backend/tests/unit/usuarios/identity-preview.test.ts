@@ -73,4 +73,44 @@ describe('Consulta controlada de ApiPeru para el formulario público', () => {
     const another = (await preview.issue(documentNumber, true))!;
     expect(await preview.lookup(another, documentNumber, true)).toMatchObject({ status: 'AVAILABLE', data: { found: false, unavailable: true } });
   });
+
+  it('canjea una sola vez y permite una consulta adicional del mismo DNI con consentimiento', async () => {
+    const { handler, preview, lookupDni } = fixture();
+    const invitation = await preview.issue(documentNumber, true);
+    const open = gateway({ invitation, documentNumber, consent: true, startSession: true });
+    const opened = await Promise.all([handler(open), handler(open)]);
+    const granted = opened.find((response) => 'statusCode' in response && response.statusCode === 200);
+    if (!granted || !('body' in granted)) throw new Error('Falta sesión');
+    expect(opened.filter((response) => 'statusCode' in response && response.statusCode === 403)).toHaveLength(1);
+    const { data } = JSON.parse(granted.body);
+    expect(data).toMatchObject({ found: true, firstNames: 'Caso ficticio', session: expect.any(String) });
+    const session = data.session as string;
+    expect(session).not.toContain(documentNumber);
+    expect(await handler(gateway({ session, documentNumber: '00000001', consent: true }))).toMatchObject({ statusCode: 403 });
+    expect(await handler(gateway({ session, documentNumber, consent: false }))).toMatchObject({ statusCode: 403 });
+    expect(await handler(gateway({ session: invitation, documentNumber, consent: true }))).toMatchObject({ statusCode: 403 });
+    expect(await handler(gateway({ invitation: session, documentNumber, consent: true }))).toMatchObject({ statusCode: 403 });
+    const retry = gateway({ session, documentNumber, consent: true });
+    const responses = await Promise.all([handler(retry), handler(retry)]);
+    expect(responses.filter((response) => 'statusCode' in response && response.statusCode === 200)).toHaveLength(1);
+    expect(responses.filter((response) => 'statusCode' in response && response.statusCode === 403)).toHaveLength(1);
+    expect(lookupDni.mock.calls).toEqual([[documentNumber], [documentNumber]]);
+  });
+
+  it('permite reintentar tras un fallo y rechaza una sesión vencida', async () => {
+    const { preview, lookupDni } = fixture();
+    const invitation = (await preview.issue(documentNumber, true))!;
+    lookupDni.mockRejectedValueOnce(new Error('proveedor no disponible'));
+    const first = await preview.startSession(invitation, documentNumber, true);
+    expect(first).toMatchObject({ status: 'AVAILABLE', data: { found: false, unavailable: true, session: expect.any(String) } });
+    if (first.status !== 'AVAILABLE' || !first.data.session) throw new Error('Falta sesión');
+    jest.useFakeTimers({ now: Date.now() + 11 * 60_000 });
+    try {
+      expect(await preview.lookupInSession(first.data.session, documentNumber, true)).toEqual({ status: 'DENIED' });
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(await preview.lookupInSession(first.data.session, documentNumber, true)).toMatchObject({ status: 'AVAILABLE', data: { found: true } });
+    expect(lookupDni).toHaveBeenCalledTimes(2);
+  });
 });

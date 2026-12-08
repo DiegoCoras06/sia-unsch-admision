@@ -4,7 +4,10 @@ import type { IdentityPreview } from '../application/identity-preview.js';
 export const IDENTITY_PREVIEW_PATH = '/api/v1/identity/preview';
 const dni = z.string().regex(/^\d{8}$/);
 const issue = z.strictObject({ operation: z.literal('issue-invitation'), documentNumber: dni, consent: z.literal(true) });
-const lookup = z.strictObject({ documentNumber: dni, invitation: z.string().min(32).max(1000), consent: z.literal(true) });
+const proof = z.string().min(32).max(1000);
+const lookup = z.strictObject({ documentNumber: dni, invitation: proof, consent: z.literal(true), startSession: z.literal(true).optional() });
+const sessionLookup = z.strictObject({ documentNumber: dni, session: proof, consent: z.literal(true) });
+const query = z.union([lookup, sessionLookup]);
 const httpEvent = z.object({
   rawPath: z.string(), headers: z.record(z.string(), z.string()).optional(), isBase64Encoded: z.boolean().optional(),
   body: z.string().max(1400).optional(), requestContext: z.object({ http: z.object({ method: z.string() }) }),
@@ -35,9 +38,14 @@ export function identityPreviewHandler(preview: IdentityPreview, origin: string)
     if (data.rawPath !== IDENTITY_PREVIEW_PATH || data.requestContext.http.method !== 'POST' ||
       data.headers?.['origin'] !== origin || data.isBase64Encoded || !data.body) return denied();
     try {
-      const input = lookup.safeParse(JSON.parse(data.body));
+      const input = query.safeParse(JSON.parse(data.body));
       if (!input.success) return denied();
-      const result = await preview.lookup(input.data.invitation, input.data.documentNumber, input.data.consent);
+      const request = input.data;
+      const result = 'session' in request
+        ? await preview.lookupInSession(request.session, request.documentNumber, request.consent)
+        : request.startSession
+          ? await preview.startSession(request.invitation, request.documentNumber, request.consent)
+          : await preview.lookup(request.invitation, request.documentNumber, request.consent);
       return result.status === 'DENIED' ? denied() : respond(200, { data: result.data });
     } catch {
       return respond(503, { error: { code: 'PREVIEW_UNAVAILABLE', message: 'La consulta no está disponible. Puedes escribir los datos manualmente.' } });

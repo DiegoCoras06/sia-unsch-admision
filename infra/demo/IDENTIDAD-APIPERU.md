@@ -1,10 +1,10 @@
 # Autocompletado controlado de DNI en AWS
 
-La inscripción pública en `/inscripcion` conserva el catálogo de 50 DNI de prueba y la escritura manual. Una invitación académica permite al titular consultar su propio DNI con ApiPeruDev desde el mismo formulario. Tiene cinco minutos de vigencia, exige consentimiento en el formulario y se consume con el primer intento válido. Los resultados se muestran temporalmente y la vista previa no guarda una inscripción. La API de la demo admite nuevas inscripciones y cuentas únicamente con DNI sintéticos.
+La inscripción pública en `/inscripcion` conserva el catálogo de 50 DNI de prueba y la escritura manual. Una invitación académica permite al titular abrir una sesión en el mismo formulario. La invitación dura cinco minutos y se canjea una sola vez. La sesión dura diez minutos y admite la consulta inicial y una consulta adicional del mismo DNI. La vista previa muestra los resultados sin guardar una inscripción. La API de la demo acepta nuevas inscripciones y cuentas únicamente con DNI sintéticos.
 
 La consulta devuelve nombres y apellidos y, cuando ApiPeruDev los informa, el nombre completo y el dígito verificador. La consulta de este proveedor usa el padrón reducido de SUNAT y otras fuentes públicas. El formulario permite escribir los campos manualmente si no hay coincidencia o el proveedor falla. [Contrato de consulta DNI](https://docs.apiperu.dev/referencia/consultar-dni/)
 
-## Preparar el token en PowerShell
+## Preparar o reemplazar el token en PowerShell
 
 Ejecutar este comando desde `D:\proyectofinal`.
 
@@ -48,13 +48,24 @@ Adjuntar [SIAUNSCHDemoIdentityPreviewMaintenance](../iam/SIAUNSCHDemoIdentityPre
 
 ## Demostración con el titular
 
-Desde el equipo del operador, ejecutar primero `Test-ApiPeruToken.ps1 -PrepararAws` si el registro DPAPI se retiró o supera las 24 horas. Abrir la vista de demostración con el perfil autorizado usando el siguiente comando. La invitación se entrega al navegador mediante un fragmento HTTPS y el comando no la escribe en la consola.
+En PowerShell, desde el repositorio y con el perfil `sia-unsch-deploy` configurado, ejecuta:
 
 ```powershell
-node .\infra\demo\apiperu-preview-operator.mjs open-preview
+.\infra\demo\Open-ApiPeruDemo.ps1
 ```
 
-Pedir al titular que escriba su DNI, marque el consentimiento y seleccione **Consultar DNI autorizado**. Cerrar la vista al terminar. Para mostrar el flujo completo de inscripción y el pago usar una nueva ventana del portal con una identidad del catálogo sintético.
+1. El titular escribe `SI` y su propio DNI en la terminal enmascarada. El operador confirma que está entregando el enlace al titular. El comando usa la Lambda y el secreto ya configurados en AWS.
+2. En el formulario, el titular marca el consentimiento y escribe su DNI. Al llegar a ocho dígitos se inicia la consulta y se completan los nombres y apellidos. Si escribe primero el DNI, la consulta se inicia al marcar el consentimiento.
+3. Si ApiPeruDev falla temporalmente, usa **Reintentar consulta** en la misma sesión. También se puede volver a escribir el mismo DNI durante esos diez minutos. Si escribe otro DNI al abrir la sesión, la invitación se consume y el servidor rechaza la consulta.
+4. Cierra la vista al terminar. Abre una nueva ventana con un DNI sintético, por ejemplo `99900047`, para mostrar la inscripción, los pagos y los demás módulos.
+
+Si el titular usa otro equipo, agrega `-CopiarEnlace` y entrégale el enlace en privado mientras esté vigente. El script mantiene el DNI fuera del historial de comandos y el enlace fuera de la salida de la terminal. Limpiar el portapapeles al terminar.
+
+## Diferencias con la versión local original
+
+- Antes de `7db1c09`, Angular enviaba el DNI a Express al escribir ocho dígitos. Con `IDENTITY_PROVIDER=apiperu`, el backend local consultaba ApiPeruDev directamente.
+- La configuración inicial de Lambda fijó `IDENTITY_PROVIDER=mock`. `7db1c09` limitó el autocompletado público al catálogo sintético y protegió la base de demostración contra el registro de DNI reales. `ce50561` añadió una Lambda independiente para consultar ApiPeruDev con invitación de un solo uso.
+- La sesión académica recupera el disparo automático tras el consentimiento. La invitación y la sesión cifrada tienen propósitos distintos. La sesión queda en memoria del formulario. Los marcadores en el bucket existente contienen únicamente identificadores aleatorios y su escritura condicional limita las solicitudes simultáneas.
 
 ## Validación local
 

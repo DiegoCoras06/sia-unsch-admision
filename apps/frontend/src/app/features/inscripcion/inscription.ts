@@ -20,7 +20,7 @@ import type {
   OptionSummaryDto,
 } from '@sia/contracts';
 import { SYNTHETIC_DNI_PATTERN } from '@sia/contracts';
-import { startWith, type Observable } from 'rxjs';
+import { finalize, startWith, tap, type Observable } from 'rxjs';
 import { AccountSession } from '../../core/account-session';
 import { ApiService, apiErrorCode, apiErrorDetails, apiErrorMessage } from '../../core/api.service';
 import { CallStore } from '../../core/call.store';
@@ -244,6 +244,8 @@ export class InscriptionPage {
   >('idle');
   protected readonly simulated = signal(false);
   private readonly previewInvitation = signal(new URLSearchParams(window.location.hash.slice(1)).get('dni-demo'));
+  private readonly previewSession = signal<{ ticket: string; documentNumber: string } | null>(null);
+  private readonly previewBusy = signal(false);
   protected readonly identityPreview = signal(Boolean(this.previewInvitation()));
   protected readonly previewConsent = signal(false);
   protected readonly identityFullName = signal<string | null>(null);
@@ -449,7 +451,6 @@ export class InscriptionPage {
       const doc = raw.trim();
       this.identityFullName.set(null);
       this.identityCheckDigit.set(null);
-      this.previewConsent.set(false);
       if (this.lookupState() === 'found') this.clearNames();
       if (this.form.controls.documentType.value !== 'DNI' || !/^\d{8}$/.test(doc)) {
         this.lookupState.set('idle');
@@ -457,6 +458,7 @@ export class InscriptionPage {
       }
       if (this.identityPreview() && !SYNTHETIC_DNI_PATTERN.test(doc)) {
         this.lookupState.set('idle');
+        if (this.previewConsent()) lookupTimer = setTimeout(() => this.lookupAuthorizedIdentity(), 250);
         return;
       }
       lookupTimer = setTimeout(() => this.lookup(doc), 250);
@@ -545,25 +547,51 @@ export class InscriptionPage {
     this.readIdentity(dni, this.api.identityLookup('DNI', dni));
   }
 
-  protected canPreviewIdentity() {
+  protected canPreviewIdentity(): boolean {
     const doc = this.form.controls.documentNumber.value.trim();
-    return Boolean(this.previewInvitation()) && this.previewConsent() && this.form.controls.documentType.value === 'DNI' &&
+    return (Boolean(this.previewInvitation()) || this.previewSession()?.documentNumber === doc) &&
+      this.previewConsent() && !this.previewBusy() && this.form.controls.documentType.value === 'DNI' &&
       /^\d{8}$/.test(doc) && !SYNTHETIC_DNI_PATTERN.test(doc);
   }
 
-  protected lookupAuthorizedIdentity(): void {
-    const ticket = this.previewInvitation();
-    if (!ticket || !this.canPreviewIdentity()) return;
-    const dni = this.form.controls.documentNumber.value.trim();
-    this.previewInvitation.set(null);
-    this.readIdentity(dni, this.api.previewIdentity(dni, ticket));
+  protected setPreviewConsent(granted: boolean): void {
+    this.previewConsent.set(granted);
+    if (granted) {
+      this.lookupAuthorizedIdentity();
+    } else if (!this.simulated()) {
+      if (this.lookupState() === 'found') this.clearNames();
+      this.identityFullName.set(null);
+      this.identityCheckDigit.set(null);
+      this.lookupState.set('idle');
+    }
   }
 
-  private readIdentity(dni: string, lookup: Observable<IdentityResultDto>): void {
+  protected lookupAuthorizedIdentity(): void {
+    if (!this.canPreviewIdentity() || this.lookupState() === 'found') return;
+    const invitation = this.previewInvitation();
+    const session = this.previewSession();
+    const dni = this.form.controls.documentNumber.value.trim();
+    const proof = invitation ? { invitation, startSession: true as const } : session && { session: session.ticket };
+    if (!proof) return;
+    this.previewBusy.set(true);
+    this.previewInvitation.set(null);
+    this.previewSession.set(null);
+    this.serverError.set(null);
+    this.readIdentity(dni, this.api.previewIdentity(dni, proof).pipe(
+      tap((result) => {
+        if (result.session) this.previewSession.set({ ticket: result.session, documentNumber: dni });
+      }),
+      finalize(() => this.previewBusy.set(false)),
+    ), true);
+  }
+
+  private readIdentity(dni: string, lookup: Observable<IdentityResultDto>, authorizedPreview = false): void {
+    const stillCurrent = () => this.form.controls.documentNumber.value.trim() === dni &&
+      this.form.controls.documentType.value === 'DNI' && (!authorizedPreview || this.previewConsent());
     this.lookupState.set('loading');
     lookup.subscribe({
       next: (r) => {
-        if (this.form.controls.documentNumber.value.trim() !== dni || this.form.controls.documentType.value !== 'DNI') return;
+        if (!stillCurrent()) return;
         this.simulated.set(r.simulated);
         if (r.alreadyRegistered) {
           this.lookupState.set('registered');
@@ -584,7 +612,7 @@ export class InscriptionPage {
         }
       },
       error: (e) => {
-        if (this.form.controls.documentNumber.value.trim() !== dni || this.form.controls.documentType.value !== 'DNI') return;
+        if (!stillCurrent()) return;
         this.lookupState.set('manual');
         this.serverError.set(apiErrorMessage(e));
       },

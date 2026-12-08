@@ -224,8 +224,11 @@ export class ApiService {
       })
       .pipe(map((r) => r.data));
 
-  previewIdentity = (documentNumber: string, invitation: string) =>
-    this.http.post<ApiResponse<IdentityResultDto>>(`${API}/identity/preview`, { documentNumber, invitation, consent: true })
+  previewIdentity = (documentNumber: string, proof: { invitation: string; startSession: true } | { session: string }) =>
+    this.http
+      .post<ApiResponse<IdentityResultDto & { session?: string }>>(`${API}/identity/preview`, {
+        documentNumber, consent: true, ...proof,
+      })
       .pipe(map((r) => r.data));
 
   /** «¿No encuentras tu código?»: lo reenvía al correo registrado (la respuesta no dice si existe). */

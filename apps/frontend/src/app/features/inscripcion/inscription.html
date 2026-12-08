@@ -178,7 +178,7 @@
                   <legend class="sub__title">Identidad</legend>
                   <p id="sub-id-hint" class="sub__hint">
                     @if (identityPreview()) {
-                      Escribe tu DNI, marca el consentimiento y selecciona «Consultar DNI autorizado».
+                      Marca el consentimiento y escribe tu propio DNI para autocompletar los nombres y apellidos.
                     } @else if (options()?.identitySimulated) {
                       En esta demo, usa un DNI de prueba para autocompletar tus nombres y apellidos.
                     } @else {
@@ -262,14 +262,16 @@
                         }
                       </p>
                       @if (identityPreview()) {
-                        <p class="field-note">Vista previa académica. Los datos se muestran una vez y no se guardan.</p>
+                        <p class="field-note">Sesión académica de hasta diez minutos. Los datos se muestran en este formulario.</p>
                         <label class="check">
-                          <input type="checkbox" [checked]="previewConsent()" (change)="previewConsent.set($any($event.target).checked)" />
+                          <input type="checkbox" [checked]="previewConsent()" (change)="setPreviewConsent($any($event.target).checked)" />
                           Autorizo consultar este DNI en ApiPeruDev para la demostración.
                         </label>
-                        <button class="btn btn--quiet" type="button" [disabled]="!canPreviewIdentity()" (click)="lookupAuthorizedIdentity()">
-                          Consultar DNI autorizado
-                        </button>
+                        @if (lookupState() === 'unavailable' && canPreviewIdentity()) {
+                          <button class="btn btn--quiet" type="button" (click)="lookupAuthorizedIdentity()">
+                            Reintentar consulta
+                          </button>
+                        }
                         @if (identityFullName(); as name) {
                           <p class="field-note">Nombre completo informado: {{ name }}.</p>
                         }

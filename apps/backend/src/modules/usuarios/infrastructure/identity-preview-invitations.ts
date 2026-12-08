@@ -9,17 +9,16 @@ export function createPreviewInvitations(
   origin: string,
   claim: PreviewInvitations['claim'],
 ): PreviewInvitations {
-  return {
-    claim,
-    issue: async ({ id, documentNumber }) => new EncryptJWT({ documentNumber })
+  const ticket = (audience: string, ttl: string) => ({
+    issue: async ({ id, documentNumber }: { id: string; documentNumber: string }) => new EncryptJWT({ documentNumber })
       .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
-      .setIssuer(origin).setAudience('sia-dni-preview').setJti(id).setIssuedAt().setExpirationTime('5m')
+      .setIssuer(origin).setAudience(audience).setJti(id).setIssuedAt().setExpirationTime(ttl)
       .encrypt(await key()),
-    open: async (ticket) => {
+    open: async (value: string) => {
       try {
-        const decoded = await jwtDecrypt(ticket, await key(), {
-          issuer: origin, audience: 'sia-dni-preview', keyManagementAlgorithms: ['dir'],
-          contentEncryptionAlgorithms: ['A256GCM'], requiredClaims: ['iat', 'exp', 'jti'], maxTokenAge: '5m',
+        const decoded = await jwtDecrypt(value, await key(), {
+          issuer: origin, audience, keyManagementAlgorithms: ['dir'],
+          contentEncryptionAlgorithms: ['A256GCM'], requiredClaims: ['iat', 'exp', 'jti'], maxTokenAge: ttl,
         });
         const { jti, documentNumber } = payload.parse(decoded.payload);
         return { id: jti, documentNumber };
@@ -27,5 +26,8 @@ export function createPreviewInvitations(
         return null;
       }
     },
-  };
+  });
+  const invitation = ticket('sia-dni-preview', '5m');
+  const session = ticket('sia-dni-session', '10m');
+  return { claim, ...invitation, issueSession: session.issue, openSession: session.open };
 }
