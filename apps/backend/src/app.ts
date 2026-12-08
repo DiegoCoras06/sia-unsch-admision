@@ -542,7 +542,7 @@ export function createApplication(env: Env, overrides: AppOverrides = {}): Appli
   );
 
   // Documentación OpenAPI con Swagger UI en /api/docs (carpeta swagger/).
-  montarSwagger(app);
+  montarSwagger(app, { pilot });
 
   app.use('/api/v1', api);
   app.use(notFoundHandler);
