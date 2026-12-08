@@ -74,20 +74,24 @@
           </p>
         }
 
-        @if (identityPreview() && academicAccess() !== 'active') {
+        @if (academicEntry()) {
           <section class="card" aria-labelledby="academic-heading">
             <h2 id="academic-heading">Acceso académico</h2>
-            @if (academicAccess() === 'checking') {
+            @if (academicAccess() === 'checking' || !options()) {
               <p role="status">Comprobando el acceso…</p>
+            } @else if (pilotIdentity() && !consent()) {
+              <p role="status">El aviso de privacidad del piloto no está disponible.</p>
+            } @else if (pilotIdentity() && !pilotVerifiesWithCode()) {
+              <button class="btn btn--primary" type="button" (click)="beginPilotIdentity()">Verificar mi DNI</button>
             } @else {
               <form (submit)="$event.preventDefault(); checkAcademicSession(academicCode.value); academicCode.value = ''">
                 <label for="academic-code">Código personal de acceso</label>
                 <input id="academic-code" #academicCode class="input" type="password" autocomplete="off" required />
                 <button class="btn btn--primary" type="submit">Abrir el formulario</button>
               </form>
-              @if (academicError(); as error) {
-                <p role="alert" class="field-error">{{ error }}</p>
-              }
+            }
+            @if (academicError(); as error) {
+              <p role="alert" class="field-error">{{ error }}</p>
             }
           </section>
         } @else {
@@ -303,27 +307,6 @@
                       }
                       @if (err('documentNumber'); as e) {
                         <p class="field-error" id="e-documentNumber">{{ e }}</p>
-                      }
-                      @if (pilotIdentity() && academicAccess() !== 'active') {
-                        <details class="consent" id="pilot-accreditation">
-                          <summary>Acreditar mi DNI</summary>
-                          <p class="field-note">Puedes completar los campos ahora. Acredita tu titularidad para consultar ApiPeru.dev o guardar la inscripción.</p>
-                          @if (!consent()) {
-                            <p class="field-note" role="status">El aviso de privacidad del piloto se publicará antes de abrir la convocatoria.</p>
-                          } @else if (academicAccess() === 'checking') {
-                            <p class="field-note" role="status">Comprobando el acceso…</p>
-                          } @else if (pilotVerifiesWithCode()) {
-                            <label for="pilot-academic-code">Código personal de acceso</label>
-                            <input id="pilot-academic-code" #pilotCode class="input" type="password" autocomplete="off"
-                              (keydown.enter)="$event.preventDefault(); accreditPilotDocument(pilotCode)" />
-                            <button class="btn btn--quiet" type="button" (click)="accreditPilotDocument(pilotCode)">Acreditar DNI</button>
-                          } @else {
-                            <button class="btn btn--quiet" type="button" (click)="beginPilotIdentity()">Verificar mi DNI</button>
-                          }
-                          @if (academicError(); as error) {
-                            <p class="field-error" role="alert">{{ error }}</p>
-                          }
-                        </details>
                       }
                     </div>
                   </div>
@@ -1069,7 +1052,12 @@
           </section>
 
           @if (serverError()) {
-            <p class="alert alert--error" role="alert">{{ serverError() }}</p>
+            <p class="alert alert--error" role="alert">
+              {{ serverError() }}
+              @if (pilotIdentity() && consent() && modality()?.open && academicAccess() !== 'active') {
+                <a href="/inscripcion?acceso=academico">Ir al acceso académico</a>
+              }
+            </p>
           }
           <div class="step__nav">
             @if (step() > 0) {

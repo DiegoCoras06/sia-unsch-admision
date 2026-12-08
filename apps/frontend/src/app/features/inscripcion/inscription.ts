@@ -248,6 +248,7 @@ export class InscriptionPage {
   private readonly previewRequested = new URLSearchParams(window.location.search).get('acceso') === 'academico';
   protected readonly pilotIdentity = computed(() => this.options()?.pilotIdentityRequired === true);
   protected readonly identityPreview = computed(() => this.previewRequested && !this.pilotIdentity());
+  protected readonly academicEntry = computed(() => this.previewRequested && this.academicAccess() !== 'active');
   protected readonly academicIdentity = computed(() => this.previewRequested || this.pilotIdentity());
   protected readonly academicAccess = signal<'checking' | 'required' | 'active'>('checking');
   protected readonly academicError = signal<string | null>(null);
@@ -376,12 +377,13 @@ export class InscriptionPage {
   ) => (this.options()?.[group] as Record<string, string> | undefined)?.[key] ?? key;
 
   constructor() {
-    if (this.identityPreview()) this.checkAcademicSession();
     this.api.inscriptionOptions().subscribe((o) => {
       this.options.set(o);
       if (this.pilotIdentity()) {
         this.draft.set(null);
         this.continuePilotIdentity();
+      } else if (this.identityPreview()) {
+        this.checkAcademicSession();
       }
     });
     void inject(AccountSession)
@@ -593,16 +595,6 @@ export class InscriptionPage {
         this.academicError.set(apiErrorMessage(error));
       },
     });
-  }
-
-  protected accreditPilotDocument(input: HTMLInputElement): void {
-    const code = input.value.trim();
-    if (!code) {
-      input.focus();
-      return;
-    }
-    input.value = '';
-    this.checkAcademicSession(code);
   }
 
   protected beginPilotIdentity(): void {
@@ -836,15 +828,12 @@ export class InscriptionPage {
       this.serverError.set('El aviso de privacidad del piloto aún no está disponible. Todavía no se pueden guardar inscripciones.');
       return;
     }
+    if (this.pilotIdentity() && !this.modality()?.open) {
+      this.serverError.set('La inscripción para esta modalidad está cerrada.');
+      return;
+    }
     if (this.pilotIdentity() && this.academicAccess() !== 'active') {
-      this.goTo(0);
-      this.serverError.set('Acredita tu DNI antes de guardar la inscripción. Puedes completar los datos manualmente.');
-      setTimeout(() => {
-        const accreditation = document.querySelector<HTMLDetailsElement>('#pilot-accreditation');
-        if (!accreditation) return;
-        accreditation.open = true;
-        accreditation.querySelector('summary')?.focus();
-      }, 0);
+      this.serverError.set('Para guardar la inscripción, inicia primero el acceso académico.');
       return;
     }
     this.submitted.set(true);

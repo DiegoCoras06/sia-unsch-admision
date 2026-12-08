@@ -35,7 +35,7 @@ try {
     Set-Clipboard -Value $code
     Write-Output 'Codigo copiado. Entregalo en privado al titular y limpia el portapapeles al terminar.'
     if ($OrigenPiloto) {
-        Write-Output "Enlace comun $OrigenPiloto/inscripcion"
+        Write-Output "Enlace comun $OrigenPiloto/inscripcion?acceso=academico"
     } else {
         Write-Output 'Enlace comun https://d1rbkzu153dwg3.cloudfront.net/inscripcion?acceso=academico&ngsw-bypass=1'
     }
