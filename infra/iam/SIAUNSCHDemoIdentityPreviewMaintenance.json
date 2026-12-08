@@ -4,7 +4,7 @@
     {
       "Sid": "UpdateIdentityPreviewConfiguration",
       "Effect": "Allow",
-      "Action": "lambda:UpdateFunctionConfiguration",
+      "Action": ["lambda:UpdateFunctionConfiguration", "lambda:UpdateFunctionCode"],
       "Resource": "arn:aws:lambda:us-east-2:601068118284:function:SiaUnsch-demo-Api-IdentityPreview"
     }
   ]

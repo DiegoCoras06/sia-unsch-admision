@@ -37,7 +37,7 @@ El operador confirma que posee el consentimiento del titular. La emisión requie
 
 Usar [SIAUNSCHDemoIdentityPreviewOperator](../iam/SIAUNSCHDemoIdentityPreviewOperator.json) en `SIAUNSCHDeploymentRole`. El [límite de ejecución](../iam/SIAUNSCHRuntimeBoundary.json) permite la lectura del secreto solo a `SiaUnsch-demo-Api-IdentityPreview`. El rol de ejecución declara únicamente el secreto, los logs de la función y el prefijo de marcadores. API Gateway reutiliza su etapa actual. La infraestructura de identidad queda desactivada en CDK salvo que se configure explícitamente.
 
-Adjuntar [SIAUNSCHDemoIdentityPreviewMaintenance](../iam/SIAUNSCHDemoIdentityPreviewMaintenance.json) al rol de ejecución de CloudFormation `cdk-hnb659fds-cfn-exec-role-601068118284-us-east-2`. La política permite actualizar la configuración de la Lambda de identidad. Si la pila quedó en `UPDATE_ROLLBACK_FAILED` por ese permiso, continuar la reversión en CloudFormation sin omitir recursos y esperar `UPDATE_ROLLBACK_COMPLETE` antes de actualizar `FrontendOrigin`.
+Actualizar la política insertada [SIAUNSCHDemoIdentityPreviewMaintenance](../iam/SIAUNSCHDemoIdentityPreviewMaintenance.json) del rol de ejecución de CloudFormation `cdk-hnb659fds-cfn-exec-role-601068118284-us-east-2`. La configuración y el código solo pueden actualizarse en `SiaUnsch-demo-Api-IdentityPreview`. Si falta `lambda:UpdateFunctionCode` y Api queda en `UPDATE_ROLLBACK_FAILED`, aplicar el permiso, continuar la reversión sin omitir recursos y esperar `UPDATE_ROLLBACK_COMPLETE` antes de volver a crear el conjunto de cambios de Api. Publicar Angular después de validar la API.
 
 ## Despliegue y prueba
 
