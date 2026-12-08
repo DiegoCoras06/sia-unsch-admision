@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, it } from 'node:test';
-import { App } from 'aws-cdk-lib';
+import { App, PermissionsBoundary } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { ApiStack } from '../lib/api-stack.js';
 
@@ -152,6 +152,7 @@ it('habilita el acceso temporal del piloto con escritura condicional sobre su pr
   const template = Template.fromStack(new ApiStack(new App(), 'IdentityForPilot', {
     env: { account: '123456789012', region: 'us-east-2' },
     environmentName: 'demo', apiAssetPath: artifact, publicAccess: true,
+    permissionsBoundary: PermissionsBoundary.fromName('SIAUNSCHRuntimeBoundary'),
     identityPreview: {
       assetPath: artifact,
       secretArn: 'arn:aws:secretsmanager:us-east-2:123456789012:secret:sia-unsch/demo/apiperu-preview-ABCDEF',
@@ -164,11 +165,13 @@ it('habilita el acceso temporal del piloto con escritura condicional sobre su pr
     FunctionName: 'SiaUnsch-demo-Api-IdentityPreview',
     Environment: { Variables: { IDENTITY_PILOT_ACCESS_MODE: 'academic', IDENTITY_PILOT_ORIGIN: 'https://pilot-test.cloudfront.net' } },
   });
-  template.hasResourceProperties('AWS::IAM::Role', {
-    RoleName: 'SiaUnsch-demo-Api-IdentityPreviewRole',
-    PermissionsBoundary: Match.anyValue(),
-  });
-  assert.match(JSON.stringify(template.findResources('AWS::IAM::Role')), /SIAUNSCHIdentityPreviewBoundary/);
+  const roles = Object.values(template.findResources('AWS::IAM::Role'));
+  assert.equal(roles.length, 2);
+  for (const { Properties } of roles) {
+    const expected = Properties.RoleName === 'SiaUnsch-demo-Api-IdentityPreviewRole'
+      ? /:policy\/SIAUNSCHIdentityPreviewBoundary"/ : /:policy\/SIAUNSCHRuntimeBoundary"/;
+    assert.match(JSON.stringify(Properties.PermissionsBoundary), expected);
+  }
   const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
   assert.match(policies, /sia-unsch-piloto\/identity-access\/academic-window\.json/);
   assert.match(policies, /sia-unsch-demo\/identity-tickets\/academic-window\.json/);

@@ -1,4 +1,4 @@
-import { ArnFormat, CfnOutput, CfnParameter, Duration, Stack, Tags, type StackProps } from 'aws-cdk-lib';
+import { ArnFormat, AspectPriority, Aspects, CfnOutput, CfnParameter, Duration, Stack, Tags, type StackProps } from 'aws-cdk-lib';
 import { CfnStage, HttpApi, HttpMethod, PayloadFormatVersion } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpIamAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
@@ -181,8 +181,13 @@ export class ApiStack extends Stack {
     if (config.pilotAcademic) {
       const identityBoundary = this.formatArn({ service: 'iam', region: '', resource: 'policy',
         resourceName: 'SIAUNSCHIdentityPreviewBoundary' });
-      // Keep the stack boundary on its other roles. The existing identity role alone gains the pilot scope.
-      (role.node.defaultChild as CfnRole).addPropertyOverride('PermissionsBoundary', identityBoundary);
+      const roleResource = role.node.defaultChild as CfnRole;
+      // Override the stack's default boundary only after its IAM aspect has run on this role.
+      Aspects.of(role).add({
+        visit(node) {
+          if (node === roleResource) roleResource.addPropertyOverride('PermissionsBoundary', identityBoundary);
+        },
+      }, { priority: AspectPriority.DEFAULT + 1 });
     }
     const logGroup = new LogGroup(this, 'IdentityPreviewLogs', {
       logGroupName: `${base}Logs`, retention: RetentionDays.ONE_WEEK,
