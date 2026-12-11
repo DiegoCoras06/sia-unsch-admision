@@ -82,7 +82,7 @@
             } @else if (pilotIdentity() && !consent()) {
               <p role="status">El aviso de privacidad del piloto no está disponible.</p>
             } @else if (pilotIdentity() && pilotAccessMethod() === 'oidc') {
-              <button class="btn btn--primary" type="button" (click)="beginPilotIdentity()">Verificar mi DNI</button>
+              <button class="btn btn--primary" type="button" (click)="beginPilotIdentity()">Iniciar sesión</button>
             } @else if (!pilotIdentity() || pilotAccessMethod() === 'academic') {
               <form (submit)="$event.preventDefault(); checkAcademicSession(academicCode.value); academicCode.value = ''">
                 <label for="academic-code">Código personal de acceso</label>
@@ -200,8 +200,10 @@
                 <fieldset class="sub" aria-describedby="sub-id-hint">
                   <legend class="sub__title">Identidad</legend>
                   <p id="sub-id-hint" class="sub__hint">
-                    @if (pilotIdentity()) {
-                      Puedes escribir tus datos manualmente. Si acreditas tu DNI, ApiPeru.dev completa tus nombres y apellidos al ingresar los ocho dígitos.
+                    @if (pilotIdentity() && academicAccess() === 'active' && consent()) {
+                      Escribe los ocho dígitos de tu DNI para completar tus nombres y apellidos con ApiPeru.dev.
+                    } @else if (pilotIdentity()) {
+                      Escribe tus nombres y apellidos tal como figuran en tu documento.
                     } @else if (identityPreview()) {
                       Escribe los ocho dígitos de tu DNI para autocompletar nombres y apellidos con ApiPeruDev.
                     } @else if (options()?.identitySimulated) {
@@ -287,9 +289,8 @@
                         }
                       </p>
                       @if (pilotIdentity() && pilotAccessMethod() === 'oidc' && consent() && academicAccess() !== 'active') {
-                        <p class="field-note">Verifica tu identidad para autocompletar tus nombres y apellidos con tu DNI.</p>
                         <button class="btn btn--quiet" type="button" (click)="beginPilotIdentity()" [disabled]="academicAccess() === 'checking'">
-                          Verificar mi DNI
+                          Iniciar sesión para autocompletar
                         </button>
                         @if (academicError(); as message) {
                           <p class="field-error" role="alert">{{ message }}</p>

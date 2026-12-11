@@ -838,7 +838,7 @@ export class InscriptionPage {
       return;
     }
     if (this.pilotIdentity() && this.academicAccess() !== 'active') {
-      this.serverError.set('Verifica la titularidad de tu DNI para guardar la inscripción.');
+      this.serverError.set('Necesitas una sesión del PILOTO para guardar la inscripción.');
       return;
     }
     this.submitted.set(true);
