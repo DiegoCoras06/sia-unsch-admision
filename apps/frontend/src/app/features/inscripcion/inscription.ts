@@ -252,7 +252,7 @@ export class InscriptionPage {
   protected readonly academicIdentity = computed(() => this.previewRequested || this.pilotIdentity());
   protected readonly academicAccess = signal<'checking' | 'required' | 'active'>('checking');
   protected readonly academicError = signal<string | null>(null);
-  protected readonly pilotVerifiesWithCode = signal(false);
+  protected readonly pilotAccessMethod = signal<'academic' | 'oidc' | null>(null);
   protected readonly identityLookupError = signal<string | null>(null);
   protected readonly identityFullName = signal<string | null>(null);
   protected readonly identityCheckDigit = signal<string | null>(null);
@@ -580,7 +580,7 @@ export class InscriptionPage {
     if (this.pilotIdentity()) {
       this.api.pilotAcademicSession(code?.trim()).subscribe({
         next: ({ active, method }) => {
-          this.pilotVerifiesWithCode.set(method === 'academic');
+          this.pilotAccessMethod.set(method);
           this.academicAccess.set(active ? 'active' : 'required');
           if (active) this.lookupAuthorizedIdentity();
         },
@@ -623,7 +623,7 @@ export class InscriptionPage {
     }
     window.history.replaceState(window.history.state, '', url);
     if (!code || !state || providerError) {
-      this.resetPilotAccess('La verificación no terminó. Puedes iniciarla de nuevo.');
+      this.recheckPilotAccess('La verificación no terminó. Puedes iniciarla de nuevo.');
       return;
     }
     this.academicAccess.set('checking');
@@ -632,10 +632,15 @@ export class InscriptionPage {
         if (active) {
           this.academicAccess.set('active');
           this.lookupAuthorizedIdentity();
-        } else this.resetPilotAccess('No se pudo verificar tu identidad.');
+        } else this.recheckPilotAccess('No se pudo verificar tu identidad.');
       },
-      error: (error) => this.resetPilotAccess(apiErrorMessage(error)),
+      error: (error) => this.recheckPilotAccess(apiErrorMessage(error)),
     });
+  }
+
+  private recheckPilotAccess(message: string): void {
+    this.checkAcademicSession();
+    this.academicError.set(message);
   }
 
   private resetPilotAccess(message: string): void {
@@ -833,7 +838,7 @@ export class InscriptionPage {
       return;
     }
     if (this.pilotIdentity() && this.academicAccess() !== 'active') {
-      this.serverError.set('Para guardar la inscripción, inicia primero el acceso académico.');
+      this.serverError.set('Verifica la titularidad de tu DNI para guardar la inscripción.');
       return;
     }
     this.submitted.set(true);

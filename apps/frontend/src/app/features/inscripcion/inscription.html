@@ -81,9 +81,9 @@
               <p role="status">Comprobando el acceso…</p>
             } @else if (pilotIdentity() && !consent()) {
               <p role="status">El aviso de privacidad del piloto no está disponible.</p>
-            } @else if (pilotIdentity() && !pilotVerifiesWithCode()) {
+            } @else if (pilotIdentity() && pilotAccessMethod() === 'oidc') {
               <button class="btn btn--primary" type="button" (click)="beginPilotIdentity()">Verificar mi DNI</button>
-            } @else {
+            } @else if (!pilotIdentity() || pilotAccessMethod() === 'academic') {
               <form (submit)="$event.preventDefault(); checkAcademicSession(academicCode.value); academicCode.value = ''">
                 <label for="academic-code">Código personal de acceso</label>
                 <input id="academic-code" #academicCode class="input" type="password" autocomplete="off" required />
@@ -286,6 +286,15 @@
                           }
                         }
                       </p>
+                      @if (pilotIdentity() && pilotAccessMethod() === 'oidc' && consent() && academicAccess() !== 'active') {
+                        <p class="field-note">Verifica tu identidad para autocompletar tus nombres y apellidos con tu DNI.</p>
+                        <button class="btn btn--quiet" type="button" (click)="beginPilotIdentity()" [disabled]="academicAccess() === 'checking'">
+                          Verificar mi DNI
+                        </button>
+                        @if (academicError(); as message) {
+                          <p class="field-error" role="alert">{{ message }}</p>
+                        }
+                      }
                       @if (academicIdentity()) {
                         @if (identityLookupError(); as message) {
                           <p class="field-note" role="status">{{ message }}</p>
@@ -1055,7 +1064,11 @@
             <p class="alert alert--error" role="alert">
               {{ serverError() }}
               @if (pilotIdentity() && consent() && modality()?.open && academicAccess() !== 'active') {
-                <a href="/inscripcion?acceso=academico">Ir al acceso académico</a>
+                @if (pilotAccessMethod() === 'oidc') {
+                  <button class="btn btn--quiet" type="button" (click)="goTo(0)">Volver a Datos personales</button>
+                } @else if (pilotAccessMethod() === 'academic') {
+                  <a href="/inscripcion?acceso=academico">Ir al acceso académico</a>
+                }
               }
             </p>
           }
