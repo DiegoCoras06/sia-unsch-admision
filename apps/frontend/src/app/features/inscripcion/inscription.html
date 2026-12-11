@@ -1180,7 +1180,10 @@
             }
             <div class="demo__list">
               @for (d of demoDnis; track d) {
-                <button type="button" (click)="useDemo(d)">{{ d }}</button>
+                <button type="button" (click)="useDni(d)">{{ d }}</button>
+              }
+              @if (academicAccess() === 'active' && pilotOwnDni(); as ownDni) {
+                <button type="button" (click)="useDni(ownDni)">Mi DNI · {{ ownDni }}</button>
               }
             </div>
           </details>

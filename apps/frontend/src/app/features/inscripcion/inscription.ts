@@ -251,6 +251,7 @@ export class InscriptionPage {
   protected readonly academicEntry = computed(() => this.previewRequested && this.academicAccess() !== 'active');
   protected readonly academicIdentity = computed(() => this.previewRequested || this.pilotIdentity());
   protected readonly academicAccess = signal<'checking' | 'required' | 'active'>('checking');
+  protected readonly pilotOwnDni = signal<string | null>(null);
   protected readonly academicError = signal<string | null>(null);
   protected readonly pilotAccessMethod = signal<'academic' | 'oidc' | null>(null);
   protected readonly identityLookupError = signal<string | null>(null);
@@ -585,6 +586,7 @@ export class InscriptionPage {
           this.pilotAccessMethod.set(method);
           this.academicAccess.set(active ? 'active' : 'required');
           if (active) this.lookupAuthorizedIdentity();
+          else this.pilotOwnDni.set(null);
         },
         error: (error) => this.resetPilotAccess(apiErrorMessage(error)),
       });
@@ -647,6 +649,7 @@ export class InscriptionPage {
 
   private resetPilotAccess(message: string): void {
     this.academicAccess.set('required');
+    this.pilotOwnDni.set(null);
     this.academicError.set(message);
   }
 
@@ -676,6 +679,9 @@ export class InscriptionPage {
           return;
         }
         if (r.found) {
+          if (this.pilotIdentity() && this.academicAccess() === 'active' && !r.simulated) {
+            this.pilotOwnDni.set(dni);
+          }
           this.identityFullName.set(r.fullName ?? null);
           this.identityCheckDigit.set(r.checkDigit ?? null);
           this.form.patchValue({
@@ -922,7 +928,11 @@ export class InscriptionPage {
       });
   }
 
-  protected useDemo(dni: string): void {
+  protected useDni(dni: string): void {
+    if (this.pilotIdentity() && this.form.controls.documentNumber.value === dni && this.lookupState() === 'found') {
+      document.getElementById('f-doc')?.focus();
+      return;
+    }
     this.form.patchValue({ documentType: 'DNI' });
     this.form.controls.documentNumber.setValue(dni);
   }
