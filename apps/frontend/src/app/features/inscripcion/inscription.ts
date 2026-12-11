@@ -474,7 +474,9 @@ export class InscriptionPage {
         return;
       }
       lookupTimer = setTimeout(() => {
-        if (this.academicIdentity()) {
+        if (this.pilotIdentity() && SYNTHETIC_DNI_PATTERN.test(doc)) {
+          this.lookup(doc);
+        } else if (this.academicIdentity()) {
           if (this.canPreviewIdentity()) this.lookupAuthorizedIdentity();
           else if (!this.previewBusy()) this.lookupState.set('manual');
         } else if (this.options()) {
@@ -681,7 +683,9 @@ export class InscriptionPage {
             maternalSurname: r.maternalSurname ?? '',
             firstNames: r.firstNames ?? '',
           });
-          if (r.birthDate) this.form.controls.birthDate.setValue(r.birthDate);
+          if (r.birthDate && !(this.pilotIdentity() && r.simulated)) {
+            this.form.controls.birthDate.setValue(r.birthDate);
+          }
           this.lookupState.set('found');
         } else {
           this.lookupState.set(r.unavailable ? 'unavailable' : 'manual');
@@ -827,6 +831,10 @@ export class InscriptionPage {
     }
     if (this.identityPreview()) {
       this.serverError.set('Esta vista previa no guarda inscripciones.');
+      return;
+    }
+    if (this.pilotIdentity() && SYNTHETIC_DNI_PATTERN.test(this.form.controls.documentNumber.value.trim())) {
+      this.serverError.set('Este DNI de ejemplo sirve para practicar el autocompletado. Usa tu propio DNI para inscribirte.');
       return;
     }
     if (this.pilotIdentity() && !this.consent()) {

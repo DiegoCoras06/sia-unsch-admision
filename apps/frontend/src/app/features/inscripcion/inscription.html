@@ -1170,12 +1170,14 @@
             }
           }
         </div>
-        @if (options()?.identitySimulated && !identityPreview()) {
+        @if (pilotIdentity() || (options()?.identitySimulated && !identityPreview())) {
           <details class="demo">
             <summary>DNI de ejemplo</summary>
-            <p>
-              Elige un DNI de prueba para completar los nombres y apellidos automáticamente.
-            </p>
+            @if (pilotIdentity()) {
+              <p>Escribe o elige un DNI ficticio para practicar el autocompletado.</p>
+            } @else {
+              <p>Elige un DNI de prueba para completar los nombres y apellidos automáticamente.</p>
+            }
             <div class="demo__list">
               @for (d of demoDnis; track d) {
                 <button type="button" (click)="useDemo(d)">{{ d }}</button>
