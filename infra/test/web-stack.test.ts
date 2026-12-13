@@ -39,6 +39,8 @@ describe('WebStack CloudFront', () => {
     }));
     const [distribution] = Object.values(template.findResources('AWS::CloudFront::Distribution'));
     const [cloudFrontFunction] = Object.values(template.findResources('AWS::CloudFront::Function'));
+    assert(distribution);
+    assert(cloudFrontFunction);
     const config = distribution.Properties.DistributionConfig;
     const behaviors = config.CacheBehaviors as { PathPattern: string; FunctionAssociations?: unknown }[];
     const uri = '/api/v1/identity/preview';
