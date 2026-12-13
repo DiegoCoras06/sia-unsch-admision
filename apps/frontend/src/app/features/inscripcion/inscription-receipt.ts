@@ -112,6 +112,15 @@ import { InscriptionTrack } from './inscription-track';
         }
       }
 
+      @if (documentNumber() && (s.status === 'PENDIENTE_PAGO' || s.status === 'APTA')) {
+        <app-online-payment
+          [documentNumber]="documentNumber()!"
+          [applicantCode]="s.applicantCode"
+          [amount]="s.fee.total"
+          (paid)="onPaid()"
+        />
+      }
+
       <section class="receipt__sec" aria-labelledby="rc-personal">
         <h3 id="rc-personal" class="receipt__sec-title">Datos personales</h3>
         <dl class="receipt__rows">
@@ -167,7 +176,6 @@ import { InscriptionTrack } from './inscription-track';
         />
       }
 
-      <!-- Primero cuánto y por qué; después cómo pagar. -->
       <section class="receipt__sec" aria-labelledby="rc-pago">
         <h3 id="rc-pago" class="receipt__sec-title">Detalle del pago</h3>
         <table class="receipt__fee">
@@ -210,14 +218,6 @@ import { InscriptionTrack } from './inscription-track';
         </p>
       </section>
 
-      @if (documentNumber() && (s.status === 'PENDIENTE_PAGO' || s.status === 'APTA')) {
-        <app-online-payment
-          [documentNumber]="documentNumber()!"
-          [applicantCode]="s.applicantCode"
-          [amount]="s.fee.total"
-          (paid)="onPaid()"
-        />
-      }
       @if (s.status === 'PENDIENTE_PAGO') {
         <details class="receipt__counter">
           <summary>¿Prefieres pagar en ventanilla?</summary>
