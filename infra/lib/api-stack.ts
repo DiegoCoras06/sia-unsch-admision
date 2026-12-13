@@ -153,8 +153,8 @@ export class ApiStack extends Stack {
     const base = identityPreviewFunctionName;
     if (!/^arn:aws:secretsmanager:[a-z0-9-]+:\d{12}:secret:sia-unsch\/demo\/apiperu-preview-[A-Za-z0-9]{6}$/.test(config.secretArn) ||
       !/^[a-z0-9][a-z0-9.-]{2,62}$/.test(config.documentsBucket)) throw new Error('Configura el ARN completo del secreto dedicado y el bucket privado.');
-    if (config.pilotOrigin && !/^https:\/\/[a-z0-9-]+\.cloudfront\.net$/.test(config.pilotOrigin)) {
-      throw new Error('Configura exactamente el origen HTTPS de CloudFront del piloto.');
+    if (config.pilotOrigin && !/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(config.pilotOrigin)) {
+      throw new Error('Configura el origen HTTPS exacto del piloto, sin puerto, ruta ni comodines.');
     }
     if ((config.pilotOidcConfig || config.pilotAcademic) && !config.pilotOrigin) {
       throw new Error('La identidad del piloto requiere su origen HTTPS explícito.');

@@ -148,7 +148,7 @@ it('prepara la API del piloto con secretos dedicados y reutiliza las funciones e
   assert.doesNotMatch(config, /sia-unsch-demo-events/);
 });
 
-it('habilita el acceso temporal del piloto con escritura condicional sobre su prefijo privado', () => {
+it('habilita el acceso temporal del piloto con dominio propio y escritura condicional en su prefijo privado', () => {
   const template = Template.fromStack(new ApiStack(new App(), 'IdentityForPilot', {
     env: { account: '123456789012', region: 'us-east-2' },
     environmentName: 'demo', apiAssetPath: artifact, publicAccess: true,
@@ -157,13 +157,13 @@ it('habilita el acceso temporal del piloto con escritura condicional sobre su pr
       assetPath: artifact,
       secretArn: 'arn:aws:secretsmanager:us-east-2:123456789012:secret:sia-unsch/demo/apiperu-preview-ABCDEF',
       documentsBucket: 'documentos-demo-test',
-      pilotOrigin: 'https://pilot-test.cloudfront.net',
+      pilotOrigin: 'https://admision-piloto.example.org',
       pilotAcademic: true,
     },
   }));
   template.hasResourceProperties('AWS::Lambda::Function', {
     FunctionName: 'SiaUnsch-demo-Api-IdentityPreview',
-    Environment: { Variables: { IDENTITY_PILOT_ACCESS_MODE: 'academic', IDENTITY_PILOT_ORIGIN: 'https://pilot-test.cloudfront.net' } },
+    Environment: { Variables: { IDENTITY_PILOT_ACCESS_MODE: 'academic', IDENTITY_PILOT_ORIGIN: 'https://admision-piloto.example.org' } },
   });
   const roles = Object.values(template.findResources('AWS::IAM::Role'));
   assert.equal(roles.length, 2);
