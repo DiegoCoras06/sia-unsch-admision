@@ -1,0 +1,11 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UpdateDocumentsCorsForPilotDomain",
+      "Effect": "Allow",
+      "Action": ["s3:GetBucketCORS", "s3:PutBucketCORS"],
+      "Resource": "arn:aws:s3:::admision-unsch-documentos-2027"
+    }
+  ]
+}

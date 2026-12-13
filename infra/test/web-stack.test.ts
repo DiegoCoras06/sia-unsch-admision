@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { App } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { PUBLIC_API_CACHE_PATHS, WebStack } from '../lib/web-stack.js';
@@ -27,6 +28,45 @@ const synth = () => {
 };
 
 describe('WebStack CloudFront', () => {
+  it('acepta el dominio del piloto en la ruta de identidad sin aceptar orígenes cruzados', () => {
+    const domainName = 'siaadmisionunsch.online';
+    const distributionDomainName = 'd2253et4imncjo.cloudfront.net';
+    const template = Template.fromStack(new WebStack(new App(), 'PilotDomain', {
+      environmentName: 'pilot',
+      frontendAssetPath: assets,
+      domainName,
+      certificateArn: 'arn:aws:acm:us-east-1:123456789012:certificate/test',
+    }));
+    const [distribution] = Object.values(template.findResources('AWS::CloudFront::Distribution'));
+    const [cloudFrontFunction] = Object.values(template.findResources('AWS::CloudFront::Function'));
+    const config = distribution.Properties.DistributionConfig;
+    const behaviors = config.CacheBehaviors as { PathPattern: string; FunctionAssociations?: unknown }[];
+    const uri = '/api/v1/identity/preview';
+    const identityIndex = behaviors.findIndex((behavior) => behavior.PathPattern === uri);
+    const apiIndex = behaviors.findIndex((behavior) => behavior.PathPattern === '/api/*');
+    assert(identityIndex >= 0 && identityIndex < apiIndex);
+    assert.deepEqual(behaviors[identityIndex]?.FunctionAssociations, config.DefaultCacheBehavior.FunctionAssociations);
+    assert.equal(behaviors[apiIndex]?.FunctionAssociations, undefined);
+    assert.deepEqual(config.Aliases, [domainName]);
+
+    const handle = runInNewContext(`${cloudFrontFunction.Properties.FunctionCode}\nhandler`);
+    const request = (host: string, origin?: string, path = uri) => handle({
+      context: { distributionDomainName },
+      request: { uri: path, method: 'POST', headers: { host: { value: host }, ...(origin && { origin: { value: origin } }) } },
+    });
+    const oldOrigin = `https://${distributionDomainName}`;
+    const newOrigin = `https://${domainName}`;
+    assert.equal(request(domainName, newOrigin).headers.origin.value, oldOrigin);
+    assert.equal(request(distributionDomainName, oldOrigin).headers.origin.value, oldOrigin);
+    assert.equal(request(domainName, oldOrigin).statusCode, 403);
+    assert.equal(request(domainName, 'https://d1rbkzu153dwg3.cloudfront.net').statusCode, 403);
+    assert.equal(request(domainName).statusCode, 403);
+    assert.equal(request(domainName, newOrigin, '/api/v1/auth/login').headers.origin.value, newOrigin);
+    assert.equal(request(domainName, undefined, '/inscripcion').uri, '/index.html');
+    assert.equal(request(domainName, undefined, '/main.js').uri, '/main.js');
+    assert(!JSON.stringify(synth().toJSON()).includes(uri));
+  });
+
   it('aísla la capa del publicador y la retención de logs para el piloto', () => {
     const template = Template.fromStack(new WebStack(new App(), 'SiaUnsch-pilot-Web', {
       environmentName: 'pilot',

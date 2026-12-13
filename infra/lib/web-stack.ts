@@ -40,6 +40,7 @@ export const PUBLIC_API_CACHE_PATHS = [
 ] as const;
 
 const STATIC_ASSET_PATHS = ['*.js', '*.css', '*.ico', '*.webmanifest', '/img/*', '/docs/*', '/data/*'] as const;
+const PILOT_IDENTITY_PATH = '/api/v1/identity/preview';
 
 export interface WebStackProps extends StackProps {
   readonly environmentName: 'dev' | 'demo' | string;
@@ -67,6 +68,7 @@ export class WebStack extends Stack {
     Tags.of(this).add('ManagedBy', 'aws-cdk');
     const isDemo = props.environmentName === 'demo';
     const isPilot = props.environmentName === 'pilot';
+    const pilotDomain = isPilot ? props.domainName : undefined;
 
     this.webBucket = new Bucket(this, 'WebBucket', {
       blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
@@ -148,7 +150,18 @@ export class WebStack extends Stack {
       code: FunctionCode.fromInline(`function handler(event) {
   var request = event.request;
   var uri = request.uri;
-  if (uri.indexOf('/api/') === 0 || uri.indexOf('.') !== -1 || uri === '/') return request;
+${pilotDomain ? `  if (uri === ${JSON.stringify(PILOT_IDENTITY_PATH)} && request.method === 'POST') {
+    var host = request.headers.host.value;
+    var origin = request.headers.origin;
+    var cloudFrontHost = event.context.distributionDomainName;
+    if (origin && !origin.multiValue && host === ${JSON.stringify(pilotDomain)} && origin.value === 'https://' + host) {
+      origin.value = 'https://' + cloudFrontHost;
+    } else if (!origin || origin.multiValue || host !== cloudFrontHost || origin.value !== 'https://' + host) {
+      return { statusCode: 403, headers: { 'cache-control': { value: 'no-store' } } };
+    }
+    return request;
+  }
+` : ''}  if (uri.indexOf('/api/') === 0 || uri.indexOf('.') !== -1 || uri === '/') return request;
   request.uri = '/index.html';
   return request;
 }`),
@@ -175,6 +188,17 @@ export class WebStack extends Stack {
       props.domainName && props.certificateArn
         ? Certificate.fromCertificateArn(this, 'WebCertificate', props.certificateArn)
         : undefined;
+
+    const uncachedApiBehavior: BehaviorOptions = {
+      origin: apiOrigin,
+      allowedMethods: AllowedMethods.ALLOW_ALL,
+      cachedMethods: CachedMethods.CACHE_GET_HEAD,
+      cachePolicy: CachePolicy.CACHING_DISABLED,
+      originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+      compress: true,
+      responseHeadersPolicy: securityHeaders,
+      viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+    };
 
     this.distribution = new Distribution(this, 'Distribution', {
       comment: `SIA UNSCH ${props.environmentName}: Angular + API bajo el mismo origen`,
@@ -239,16 +263,14 @@ export class WebStack extends Stack {
             } satisfies BehaviorOptions,
           ]),
         ),
-        '/api/*': {
-          origin: apiOrigin,
-          allowedMethods: AllowedMethods.ALLOW_ALL,
-          cachedMethods: CachedMethods.CACHE_GET_HEAD,
-          cachePolicy: CachePolicy.CACHING_DISABLED,
-          originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-          compress: true,
-          responseHeadersPolicy: securityHeaders,
-          viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        },
+        // The shared identity Lambda still recognizes the original CloudFront origin of the pilot.
+        ...(pilotDomain && {
+          [PILOT_IDENTITY_PATH]: {
+            ...uncachedApiBehavior,
+            functionAssociations: [{ function: spaRewrite, eventType: FunctionEventType.VIEWER_REQUEST }],
+          },
+        }),
+        '/api/*': uncachedApiBehavior,
       },
       enableIpv6: true,
       httpVersion: HttpVersion.HTTP2_AND_3,
